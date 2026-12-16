@@ -1,0 +1,520 @@
+rules_version = '2';
+// Deny by default. These rules are the security boundary - the React app is not.
+// The block between the GENERATED markers comes from src/config/permissions.json (npm run rules:generate).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // GENERATED:START
+    function rolePerms(role) {
+      return {
+        'owner': ['*'],
+        'super_admin': ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage','branches.manage','settings.manage','audit.view'],
+        'general_admin': ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage','branches.manage','settings.manage','audit.view'],
+        'branch_admin': ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage'],
+        'senior_pastor': ['members.view','visitors.view','visitors.follow_up','attendance.view','attendance.report','communications.publish','meetings.manage','tasks.manage','pastoral.view','pastoral.manage','finance.view'],
+        'pastor': ['members.view','visitors.view','visitors.follow_up','attendance.view','attendance.report','meetings.manage','tasks.manage','pastoral.view','pastoral.manage'],
+        'minister': ['members.view','visitors.view','attendance.view','attendance.record'],
+        'finance_admin': ['finance.view','finance.create','finance.approve','finance.approve_high','finance.manage','finance.export'],
+        'treasurer': ['finance.view','finance.create','finance.approve','finance.export'],
+        'accountant': ['finance.view','finance.create','finance.manage','finance.export'],
+        'department_head': [],
+        'follow_up_admin': ['members.view','visitors.view','visitors.create','visitors.follow_up','attendance.view'],
+        'attendance_admin': ['members.view','visitors.view','attendance.view','attendance.record','attendance.edit','attendance.report'],
+        'event_admin': ['events.manage','services.manage','media.manage'],
+        'worker': [],
+        'member': [],
+        'visitor': []
+      }.get(role, []);
+    }
+    function assignable(role) {
+      return {
+        'owner': ['super_admin','general_admin','branch_admin','senior_pastor','pastor','minister','finance_admin','treasurer','accountant','department_head','follow_up_admin','attendance_admin','event_admin','worker','member','visitor'],
+        'super_admin': ['general_admin','branch_admin','pastor','minister','department_head','follow_up_admin','attendance_admin','event_admin','worker','member','visitor'],
+        'general_admin': ['branch_admin','minister','department_head','follow_up_admin','attendance_admin','event_admin','worker','member','visitor'],
+        'branch_admin': ['minister','department_head','follow_up_admin','attendance_admin','event_admin','worker','member','visitor']
+      }.get(role, []);
+    }
+    function orgWideRoles() { return ['owner','super_admin','general_admin','senior_pastor','finance_admin','treasurer','accountant']; }
+    // GENERATED:END
+
+    function signedIn() { return request.auth != null; }
+    function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function active() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && me().status == 'active';
+    }
+    function can(p) {
+      return active() && (rolePerms(me().role).hasAny(['*', p]) || me().get('grants', []).hasAny([p]));
+    }
+    function inOrg(d) { return d.organizationId == me().organizationId; }
+    function orgWide() { return me().role in orgWideRoles(); }
+    function inScope(d) { return orgWide() || d.branchId in me().get('branchIds', []); }
+    function member() { return active() && inOrg(resource.data); }
+
+    function readS(p) { return can(p) && inOrg(resource.data) && inScope(resource.data); }
+    function createS(p) { return can(p) && inOrg(request.resource.data) && inScope(request.resource.data); }
+    function updateS(p) { return readS(p) && createS(p); }
+    function readO(p) { return can(p) && inOrg(resource.data); }
+    function createO(p) { return can(p) && inOrg(request.resource.data); }
+    function updateO(p) { return readO(p) && createO(p); }
+
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    function membershipPath(dept) {
+      return /databases/$(database)/documents/departmentMemberships/$(dept + '_' + me().get('memberId', 'none'));
+    }
+    function inDept(dept) {
+      return active() && exists(membershipPath(dept))
+        && get(membershipPath(dept)).data.status == 'active'
+        && get(membershipPath(dept)).data.organizationId == me().organizationId;
+    }
+    function leadsDept(dept) {
+      return inDept(dept) && get(membershipPath(dept)).data.role in ['head', 'assistant'];
+    }
+    function deptDoc(id) { return get(/databases/$(database)/documents/departments/$(id)).data; }
+    // A department record must carry the same organisation and branch as its department.
+    function matchesDept(d) {
+      return d.organizationId == deptDoc(d.departmentId).organizationId
+        && d.branchId == deptDoc(d.departmentId).branchId;
+    }
+    function leadWrite(d) { return leadsDept(d.departmentId) && matchesDept(d); }
+
+    // ---------- identity ----------
+    match /users/{uid} {
+      allow get: if signedIn() && uid == request.auth.uid;
+      allow read: if readS('users.view');
+
+      // Self-registration: always pending, never privileged.
+      allow create: if signedIn() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['organizationId','email','displayName','phone','branchId','status','role','createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.role == 'visitor'
+        && request.resource.data.email == request.auth.token.email
+        && str(request.resource.data.displayName, 2, 100)
+        && str(request.resource.data.organizationId, 1, 60)
+        && str(request.resource.data.branchId, 1, 60);
+
+      allow update: if signedIn() && uid == request.auth.uid
+        && changed().hasOnly(['displayName','phone']);
+
+      // Managers: never themselves, never an owner, only roles they are allowed to hand out.
+      // The first owner is created by hand in the Firebase console.
+      allow update: if can('users.manage') && uid != request.auth.uid
+        && inOrg(resource.data) && inOrg(request.resource.data)
+        && resource.data.role != 'owner'
+        && resource.data.role in assignable(me().role)
+        && request.resource.data.role in assignable(me().role)
+        && changed().hasOnly(['status','role','branchId','branchIds','memberId','grants','reviewedBy','reviewedAt'])
+        && request.resource.data.status in ['pending','active','rejected','disabled']
+        && inScope(resource.data) && inScope(request.resource.data)
+        && (orgWide() || request.resource.data.get('branchIds', []).hasOnly(me().branchIds))
+        && (me().role == 'owner' || request.resource.data.get('grants', []) == resource.data.get('grants', []))
+        && (!changed().hasAny(['memberId']) || request.resource.data.memberId == ''
+            || (inOrg(get(/databases/$(database)/documents/members/$(request.resource.data.memberId)).data)
+                && inScope(get(/databases/$(database)/documents/members/$(request.resource.data.memberId)).data)));
+    }
+
+    // Opt-in list of people who can be messaged. Name only.
+    match /directory/{uid} {
+      allow read: if member();
+      allow create, update: if active() && uid == request.auth.uid && inOrg(request.resource.data)
+        && request.resource.data.keys().hasOnly(['organizationId','name'])
+        && str(request.resource.data.name, 2, 100);
+      allow delete: if signedIn() && uid == request.auth.uid;
+    }
+
+    // ---------- organisation and public website ----------
+    match /organizations/{org} {
+      allow read: if active() && org == me().organizationId;
+      allow create: if can('settings.manage') && me().role == 'owner' && org == me().organizationId;
+      allow update: if can('settings.manage') && org == me().organizationId;
+    }
+    match /publicSite/{org} {
+      allow read: if true;
+      allow create, update: if can('settings.manage') && org == me().organizationId;
+    }
+    match /branches/{id} {
+      allow read: if resource.data.public == true || member();
+      allow create: if createO('branches.manage');
+      allow update: if updateO('branches.manage');
+    }
+    match /departments/{id} {
+      allow read: if resource.data.public == true || member();
+      allow create: if createS('departments.manage');
+      allow update: if updateS('departments.manage');
+    }
+    match /departmentMemberships/{id} {
+      allow read: if member() && (resource.data.memberId == me().get('memberId', '')
+        || readS('departments.manage') || inDept(resource.data.departmentId));
+      allow create, update: if createS('departments.manage')
+        && id == request.resource.data.departmentId + '_' + request.resource.data.memberId
+        && matchesDept(request.resource.data);
+    }
+
+    // ---------- people ----------
+    match /members/{id} {
+      allow get: if active() && id == me().get('memberId', '') && inOrg(resource.data);
+      allow read: if readS('members.view');
+      allow create: if createS('members.create') && str(request.resource.data.fullName, 2, 120);
+      allow update: if updateS('members.update')
+        && (!changed().hasAny(['status']) || request.resource.data.status != 'archived' || can('members.archive'));
+      allow update: if active() && id == me().get('memberId', '') && inOrg(resource.data)
+        && changed().hasOnly(['contactPreference','publishBirthday','publishPhoto','updatedAt']);
+    }
+    match /correctionRequests/{id} {
+      allow create: if active() && inOrg(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.memberId == me().get('memberId', '')
+        && str(request.resource.data.message, 3, 1000)
+        && request.resource.data.status == 'open';
+      allow read: if readS('members.update') || (member() && resource.data.userId == request.auth.uid);
+      allow update: if updateS('members.update');
+    }
+
+    function branchIsPublic(d) {
+      let b = get(/databases/$(database)/documents/branches/$(d.branchId)).data;
+      return b.organizationId == d.organizationId && b.public == true;
+    }
+
+    match /visitors/{id} {
+      // Public visitor form (no account needed). App Check is recommended against spam.
+      allow create: if request.resource.data.keys().hasOnly(['organizationId','branchId','fullName','phone','email','visitDate','serviceAttended','firstTime','contactMethod','consent','status','assignedTo','source','createdAt','nextFollowUp'])
+        && str(request.resource.data.fullName, 2, 100)
+        && str(request.resource.data.phone, 0, 30)
+        && str(request.resource.data.email, 0, 120)
+        && str(request.resource.data.visitDate, 10, 10)
+        && str(request.resource.data.serviceAttended, 0, 100)
+        && str(request.resource.data.contactMethod, 0, 30)
+        && str(request.resource.data.nextFollowUp, 0, 10)
+        && request.resource.data.consent is bool
+        && request.resource.data.firstTime is bool
+        && request.resource.data.status == 'new'
+        && request.resource.data.assignedTo == ''
+        && request.resource.data.source == 'public'
+        && request.resource.data.createdAt == request.time
+        && branchIsPublic(request.resource.data);
+      allow create: if createS('visitors.create');
+      allow read: if readS('visitors.view') || (member() && resource.data.assignedTo == request.auth.uid);
+      allow update: if updateS('visitors.follow_up')
+        || (member() && resource.data.assignedTo == request.auth.uid
+            && changed().hasOnly(['status','nextFollowUp','updatedAt']));
+    }
+    match /followUps/{id} {
+      allow create: if active() && inOrg(request.resource.data) && request.resource.data.byUid == request.auth.uid
+        && (createS('visitors.follow_up')
+            || get(/databases/$(database)/documents/visitors/$(request.resource.data.subjectId)).data.assignedTo == request.auth.uid);
+      allow read: if readS('visitors.follow_up')
+        || (member() && (resource.data.byUid == request.auth.uid
+            || get(/databases/$(database)/documents/visitors/$(resource.data.subjectId)).data.assignedTo == request.auth.uid));
+    }
+    match /prayerRequests/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['organizationId','branchId','name','contact','request','createdAt'])
+        && str(request.resource.data.name, 0, 100)
+        && str(request.resource.data.contact, 0, 120)
+        && str(request.resource.data.request, 3, 1500)
+        && request.resource.data.createdAt == request.time
+        && branchIsPublic(request.resource.data);
+      allow read: if readS('pastoral.view');
+    }
+    match /pastoralCare/{id} {
+      allow read: if readS('pastoral.view');
+      allow create: if createS('pastoral.manage');
+      allow update: if updateS('pastoral.manage');
+    }
+
+    // ---------- services, events, attendance ----------
+    match /services/{id} {
+      allow read: if resource.data.published == true || member();
+      allow create: if createS('services.manage');
+      allow update: if updateS('services.manage');
+    }
+    match /events/{id} {
+      allow read: if resource.data.published == true || member();
+      allow create: if createS('events.manage');
+      allow update: if updateS('events.manage');
+    }
+    function openEvent(d) {
+      let ev = get(/databases/$(database)/documents/events/$(d.eventId)).data;
+      return ev.published == true && ev.registrationOpen == true
+        && ev.organizationId == d.organizationId && ev.branchId == d.branchId;
+    }
+    match /eventRegistrations/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['organizationId','branchId','eventId','eventTitle','fullName','phone','email','guests','createdAt'])
+        && str(request.resource.data.fullName, 2, 100)
+        && str(request.resource.data.phone, 0, 30)
+        && str(request.resource.data.email, 0, 120)
+        && str(request.resource.data.eventTitle, 0, 150)
+        && request.resource.data.guests is int && request.resource.data.guests >= 0 && request.resource.data.guests <= 20
+        && request.resource.data.createdAt == request.time
+        && openEvent(request.resource.data);
+      allow read, delete: if readS('events.manage');
+    }
+    match /checkinCodes/{id} {
+      allow read: if readS('attendance.record');
+      allow create: if createS('attendance.record');
+      allow update: if updateS('attendance.record');
+    }
+    function attendanceId(d) { return d.serviceId + '_' + d.date + '_' + d.personId; }
+    function validSelfCheckin(d) {
+      let c = get(/databases/$(database)/documents/checkinCodes/$(d.serviceId + '_' + d.date)).data;
+      return c.code == d.code && c.branchId == d.branchId && c.organizationId == d.organizationId
+        && request.time < c.expiresAt;
+    }
+    match /attendance/{id} {
+      // The document id is service + date + person, so a second check-in is an update and is refused.
+      allow create: if createS('attendance.record') && id == attendanceId(request.resource.data);
+      allow create: if active() && inOrg(request.resource.data)
+        && id == attendanceId(request.resource.data)
+        && request.resource.data.personType == 'member'
+        && request.resource.data.personId == me().get('memberId', '')
+        && request.resource.data.method == 'qr'
+        && request.resource.data.status == 'present'
+        && request.resource.data.recordedBy == request.auth.uid
+        && validSelfCheckin(request.resource.data);
+      allow read: if readS('attendance.view') || (member() && resource.data.personId == me().get('memberId', ''));
+      allow update: if updateS('attendance.edit');
+      allow delete: if readS('attendance.edit');
+    }
+
+    // ---------- communication ----------
+    match /announcements/{id} {
+      allow read: if (resource.data.published == true && resource.data.audience == 'public')
+        || (member() && resource.data.published == true && resource.data.audience == 'members')
+        || (member() && resource.data.published == true && resource.data.audience == 'branch' && resource.data.branchId in me().get('branchIds', []))
+        || (member() && resource.data.audience == 'department' && resource.data.published == true && inDept(resource.data.departmentId))
+        || readS('communications.publish');
+      allow create: if createS('communications.publish')
+        || (active() && request.resource.data.audience == 'department' && leadWrite(request.resource.data));
+      allow update: if updateS('communications.publish')
+        || (active() && resource.data.audience == 'department' && request.resource.data.audience == 'department'
+            && request.resource.data.departmentId == resource.data.departmentId && leadWrite(request.resource.data));
+      allow delete: if readS('communications.publish')
+        || (active() && resource.data.audience == 'department' && leadsDept(resource.data.departmentId));
+    }
+    match /threads/{id} {
+      allow read: if (active() && inDept(resource.data.departmentId)) || readS('departments.manage');
+      allow create: if (createS('departments.manage') || (active() && inDept(request.resource.data.departmentId)))
+        && matchesDept(request.resource.data)
+        && request.resource.data.authorUid == request.auth.uid
+        && str(request.resource.data.title, 2, 150) && str(request.resource.data.body, 1, 3000);
+      allow delete: if readS('departments.manage')
+        || (active() && (resource.data.authorUid == request.auth.uid || leadsDept(resource.data.departmentId)));
+    }
+    match /posts/{id} {
+      allow read: if (active() && inDept(resource.data.departmentId)) || readS('departments.manage');
+      allow create: if (createS('departments.manage') || (active() && inDept(request.resource.data.departmentId)))
+        && matchesDept(request.resource.data)
+        && get(/databases/$(database)/documents/threads/$(request.resource.data.threadId)).data.departmentId == request.resource.data.departmentId
+        && request.resource.data.authorUid == request.auth.uid
+        && str(request.resource.data.body, 1, 3000);
+      allow delete: if readS('departments.manage')
+        || (active() && (resource.data.authorUid == request.auth.uid || leadsDept(resource.data.departmentId)));
+    }
+    match /departmentResources/{id} {
+      allow read: if (active() && inDept(resource.data.departmentId)) || readS('departments.manage');
+      allow create: if (createS('departments.manage') && matchesDept(request.resource.data))
+        || (active() && leadWrite(request.resource.data));
+      allow delete: if readS('departments.manage') || (active() && leadsDept(resource.data.departmentId));
+    }
+
+    // Private messages: participants only. No administrator can read them.
+    function conversation(c) { return get(/databases/$(database)/documents/conversations/$(c)).data; }
+    function listed(uid) { return exists(/databases/$(database)/documents/directory/$(uid)); }
+    match /conversations/{c} {
+      allow read: if active() && request.auth.uid in resource.data.participantUids;
+      allow create: if active() && inOrg(request.resource.data)
+        && request.resource.data.participantUids is list
+        && request.resource.data.participantUids.size() == 2
+        && request.auth.uid in request.resource.data.participantUids
+        && listed(request.resource.data.participantUids[0])
+        && listed(request.resource.data.participantUids[1]);
+      allow update: if active() && request.auth.uid in resource.data.participantUids
+        && changed().hasOnly(['lastMessageAt']);
+      match /messages/{m} {
+        allow read: if active() && request.auth.uid in conversation(c).participantUids;
+        allow create: if active() && request.auth.uid in conversation(c).participantUids
+          && request.resource.data.keys().hasOnly(['senderUid','body','createdAt'])
+          && request.resource.data.senderUid == request.auth.uid
+          && str(request.resource.data.body, 1, 2000)
+          && request.resource.data.createdAt == request.time;
+      }
+    }
+    match /messageReports/{id} {
+      allow create: if active() && inOrg(request.resource.data)
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.auth.uid in conversation(request.resource.data.conversationId).participantUids;
+      allow read: if readO('users.manage');
+    }
+    match /notifications/{id} {
+      allow create: if active() && inOrg(request.resource.data)
+        && request.resource.data.read == false
+        && inOrg(get(/databases/$(database)/documents/users/$(request.resource.data.userId)).data)
+        && (can('tasks.manage') || can('communications.publish') || can('users.manage')
+            || can('departments.manage') || can('visitors.follow_up')
+            || leadsDept(request.resource.data.get('departmentId', 'none')));
+      allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow update: if signedIn() && resource.data.userId == request.auth.uid && changed().hasOnly(['read']);
+    }
+
+    // ---------- meetings, tasks, rosters ----------
+    match /meetings/{id} {
+      allow read: if readS('meetings.manage')
+        || (member() && request.auth.uid in resource.data.participantUids)
+        || (member() && inDept(resource.data.departmentId));
+      allow create: if createS('meetings.manage') || (active() && leadWrite(request.resource.data));
+      allow update: if updateS('meetings.manage')
+        || (active() && leadsDept(resource.data.departmentId)
+            && request.resource.data.departmentId == resource.data.departmentId && leadWrite(request.resource.data));
+    }
+    match /meetingNotes/{id} {
+      allow read: if readS('meetings.manage') || (active() && leadsDept(resource.data.departmentId));
+      allow create: if createS('meetings.manage') || (active() && leadWrite(request.resource.data));
+      allow update: if updateS('meetings.manage')
+        || (active() && leadsDept(resource.data.departmentId)
+            && request.resource.data.departmentId == resource.data.departmentId && leadWrite(request.resource.data));
+    }
+    match /tasks/{id} {
+      allow read: if readS('tasks.manage')
+        || (member() && resource.data.assigneeUid == request.auth.uid)
+        || (member() && inDept(resource.data.departmentId));
+      allow create: if createS('tasks.manage') || (active() && leadWrite(request.resource.data));
+      allow update: if updateS('tasks.manage')
+        || (active() && leadsDept(resource.data.departmentId)
+            && request.resource.data.departmentId == resource.data.departmentId && leadWrite(request.resource.data))
+        || (member() && resource.data.assigneeUid == request.auth.uid
+            && changed().hasOnly(['status','completionNotes','updatedAt']));
+    }
+    match /rosters/{id} {
+      allow read: if readS('departments.manage')
+        || (active() && leadsDept(resource.data.departmentId))
+        || (member() && resource.data.published == true && inDept(resource.data.departmentId));
+      allow create: if (createS('departments.manage') && matchesDept(request.resource.data))
+        || (active() && leadWrite(request.resource.data));
+      allow update: if updateS('departments.manage')
+        || (active() && leadsDept(resource.data.departmentId)
+            && request.resource.data.departmentId == resource.data.departmentId && leadWrite(request.resource.data));
+    }
+    function roster(id) { return get(/databases/$(database)/documents/rosters/$(id)).data; }
+    match /rosterResponses/{id} {
+      allow create, update: if active() && inOrg(request.resource.data)
+        && request.resource.data.userId == request.auth.uid
+        && id == request.resource.data.rosterId + '_' + request.auth.uid
+        && request.resource.data.departmentId == roster(request.resource.data.rosterId).departmentId
+        && request.resource.data.branchId == roster(request.resource.data.rosterId).branchId
+        && inDept(request.resource.data.departmentId)
+        && request.resource.data.status in ['confirmed','declined','substitute_requested'];
+      allow read: if (member() && resource.data.userId == request.auth.uid)
+        || (active() && leadsDept(resource.data.departmentId))
+        || readS('departments.manage');
+    }
+
+    // ---------- public content ----------
+    match /birthdayPublications/{memberId} {
+      allow read: if true;
+      allow create, update: if createS('communications.publish')
+        && request.resource.data.keys().hasOnly(['organizationId','branchId','name','month','day','photoUrl'])
+        && get(/databases/$(database)/documents/members/$(memberId)).data.publishBirthday == true
+        && (request.resource.data.photoUrl == ''
+            || get(/databases/$(database)/documents/members/$(memberId)).data.publishPhoto == true);
+      allow delete: if readS('communications.publish') || (member() && memberId == me().get('memberId', ''));
+    }
+    match /sermons/{id} {
+      allow read: if resource.data.published == true || member();
+      allow create: if createS('communications.publish') || createS('media.manage');
+      allow update: if updateS('communications.publish') || updateS('media.manage');
+      allow delete: if readS('communications.publish');
+    }
+    match /mediaAssets/{id} {
+      allow read: if resource.data.approved == true || readS('media.manage') || readS('communications.publish');
+      allow create: if createS('media.manage') && request.resource.data.approved == false;
+      allow update: if updateS('communications.publish');
+      allow delete: if readS('media.manage') || readS('communications.publish');
+    }
+
+    // ---------- finance ----------
+    match /financialAccounts/{id} {
+      allow read: if readO('finance.view');
+      allow create: if createO('finance.manage')
+        && request.resource.data.type in ['asset','liability','equity','income','expense'];
+      allow update: if updateO('finance.manage') && changed().hasOnly(['name','code','active']);
+    }
+    match /budgets/{id} {
+      allow read: if readO('finance.view');
+      allow create: if createO('finance.manage') && request.resource.data.amountMinor is int;
+      allow update: if updateO('finance.manage') && request.resource.data.amountMinor is int;
+      allow delete: if readO('finance.manage');
+    }
+    match /financeSettings/{org} {
+      allow read: if can('finance.view') && org == me().organizationId;
+      allow create, update: if can('finance.approve_high') && org == me().organizationId
+        && request.resource.data.highValueMinor is int;
+    }
+
+    function account(id) { return get(/databases/$(database)/documents/financialAccounts/$(id)).data; }
+    function txDoc(id) { return get(/databases/$(database)/documents/financialTransactions/$(id)).data; }
+    function highValue(org) {
+      let p = /databases/$(database)/documents/financeSettings/$(org);
+      return exists(p) ? get(p).data.highValueMinor : 10000000;
+    }
+    function validTx(d) {
+      return d.keys().hasOnly(['organizationId','branchId','date','debitAccountId','creditAccountId','amountMinor','description','reference','contributor','departmentId','fund','status','createdBy','createdAt','reversalOf'])
+        && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.amountMinor is int && d.amountMinor > 0 && d.amountMinor <= 100000000000000
+        && d.debitAccountId != d.creditAccountId
+        && account(d.debitAccountId).organizationId == d.organizationId
+        && account(d.creditAccountId).organizationId == d.organizationId
+        && str(d.description, 1, 300);
+    }
+    function validReversal(id, d) {
+      let o = txDoc(d.reversalOf);
+      return id == d.reversalOf + '_rev' && o.status == 'posted' && o.reversalOf == ''
+        && o.organizationId == d.organizationId && o.amountMinor == d.amountMinor
+        && o.debitAccountId == d.creditAccountId && o.creditAccountId == d.debitAccountId
+        && o.departmentId == d.departmentId && o.fund == d.fund;
+    }
+    match /financialTransactions/{id} {
+      allow read: if readO('finance.view');
+      allow create: if createO('finance.create') && validTx(request.resource.data)
+        && request.resource.data.status == 'draft'
+        && request.resource.data.createdBy == request.auth.uid
+        && (request.resource.data.reversalOf == '' || validReversal(id, request.resource.data));
+
+      // Only the author edits a draft; reversals cannot be edited.
+      allow update: if updateO('finance.create') && resource.data.createdBy == request.auth.uid
+        && resource.data.status in ['draft','rejected'] && request.resource.data.status == 'draft'
+        && resource.data.reversalOf == '' && request.resource.data.reversalOf == ''
+        && request.resource.data.createdBy == resource.data.createdBy
+        && validTx(request.resource.data);
+      // Submit for approval.
+      allow update: if updateO('finance.create') && resource.data.createdBy == request.auth.uid
+        && resource.data.status in ['draft','rejected'] && request.resource.data.status == 'submitted'
+        && changed().hasOnly(['status','submittedAt']);
+      // Approve and post: a different person, and large amounts need a higher authority.
+      allow update: if updateO('finance.approve') && resource.data.status == 'submitted'
+        && request.resource.data.status == 'posted'
+        && resource.data.createdBy != request.auth.uid
+        && changed().hasOnly(['status','approvedBy','postedAt'])
+        && request.resource.data.approvedBy == request.auth.uid
+        && request.resource.data.postedAt == request.time
+        && (resource.data.amountMinor <= highValue(resource.data.organizationId) || can('finance.approve_high'));
+      allow update: if updateO('finance.approve') && resource.data.status == 'submitted'
+        && request.resource.data.status == 'rejected'
+        && changed().hasOnly(['status','rejectedBy','rejectReason'])
+        && request.resource.data.rejectedBy == request.auth.uid;
+      // Posted entries can never be edited or deleted.
+      allow delete: if readO('finance.create') && resource.data.createdBy == request.auth.uid
+        && resource.data.status == 'draft';
+    }
+
+    // ---------- audit ----------
+    match /auditLogs/{id} {
+      allow create: if active() && inOrg(request.resource.data)
+        && request.resource.data.keys().hasOnly(['organizationId','branchId','actorUid','actorName','action','target','summary','at'])
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow read: if readO('audit.view');
+    }
+  }
+}

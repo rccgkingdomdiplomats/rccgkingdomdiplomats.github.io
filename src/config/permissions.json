@@ -1,0 +1,28 @@
+{
+  "orgWide": ["owner", "super_admin", "general_admin", "senior_pastor", "finance_admin", "treasurer", "accountant"],
+  "roles": {
+    "owner": ["*"],
+    "super_admin": ["members.view","members.create","members.update","members.archive","members.export","visitors.view","visitors.create","visitors.follow_up","visitors.export","attendance.view","attendance.record","attendance.edit","attendance.report","departments.manage","events.manage","services.manage","communications.publish","media.manage","meetings.manage","tasks.manage","users.view","users.manage","branches.manage","settings.manage","audit.view"],
+    "general_admin": ["members.view","members.create","members.update","members.archive","members.export","visitors.view","visitors.create","visitors.follow_up","visitors.export","attendance.view","attendance.record","attendance.edit","attendance.report","departments.manage","events.manage","services.manage","communications.publish","media.manage","meetings.manage","tasks.manage","users.view","users.manage","branches.manage","settings.manage","audit.view"],
+    "branch_admin": ["members.view","members.create","members.update","members.archive","members.export","visitors.view","visitors.create","visitors.follow_up","visitors.export","attendance.view","attendance.record","attendance.edit","attendance.report","departments.manage","events.manage","services.manage","communications.publish","media.manage","meetings.manage","tasks.manage","users.view","users.manage"],
+    "senior_pastor": ["members.view","visitors.view","visitors.follow_up","attendance.view","attendance.report","communications.publish","meetings.manage","tasks.manage","pastoral.view","pastoral.manage","finance.view"],
+    "pastor": ["members.view","visitors.view","visitors.follow_up","attendance.view","attendance.report","meetings.manage","tasks.manage","pastoral.view","pastoral.manage"],
+    "minister": ["members.view","visitors.view","attendance.view","attendance.record"],
+    "finance_admin": ["finance.view","finance.create","finance.approve","finance.approve_high","finance.manage","finance.export"],
+    "treasurer": ["finance.view","finance.create","finance.approve","finance.export"],
+    "accountant": ["finance.view","finance.create","finance.manage","finance.export"],
+    "department_head": [],
+    "follow_up_admin": ["members.view","visitors.view","visitors.create","visitors.follow_up","attendance.view"],
+    "attendance_admin": ["members.view","visitors.view","attendance.view","attendance.record","attendance.edit","attendance.report"],
+    "event_admin": ["events.manage","services.manage","media.manage"],
+    "worker": [],
+    "member": [],
+    "visitor": []
+  },
+  "assignable": {
+    "owner": ["super_admin","general_admin","branch_admin","senior_pastor","pastor","minister","finance_admin","treasurer","accountant","department_head","follow_up_admin","attendance_admin","event_admin","worker","member","visitor"],
+    "super_admin": ["general_admin","branch_admin","pastor","minister","department_head","follow_up_admin","attendance_admin","event_admin","worker","member","visitor"],
+    "general_admin": ["branch_admin","minister","department_head","follow_up_admin","attendance_admin","event_admin","worker","member","visitor"],
+    "branch_admin": ["minister","department_head","follow_up_admin","attendance_admin","event_admin","worker","member","visitor"]
+  }
+}
