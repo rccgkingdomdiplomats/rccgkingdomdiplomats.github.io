@@ -1,0 +1,68 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { backend } from '@/services/backend';
+import type { AuthUser, Row, Where } from '@/services/types';
+import { can, isOrgWide, isStaff } from '@/config/permissions';
+import { env } from '@/config/env';
+import { churchDefaults, type ChurchSettings } from '@/config/church.config';
+
+interface Session {
+  loading: boolean;
+  user: AuthUser | null;
+  profile: Row | null;
+  active: boolean;
+  staff: boolean;
+  orgWide: boolean;
+  can: (permission: string) => boolean;
+  /** Selected branch id; '' means all branches (organisation-wide roles only). */
+  branch: string;
+  setBranch: (id: string) => void;
+  /** Filters every staff query needs, so the security rules can verify it. */
+  scope: Where[];
+  refresh: () => void;
+}
+
+const Ctx = createContext<Session>(null!);
+export const useSession = () => useContext(Ctx);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const client = useQueryClient();
+  const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
+  const [chosen, setChosen] = useState<string | null>(null);
+  useEffect(() => backend.onAuth((u) => { setUser(u); client.clear(); }), [client]);
+
+  const profileQuery = useQuery({
+    queryKey: ['profile', user?.uid],
+    queryFn: () => backend.get('users', user!.uid),
+    enabled: !!user,
+  });
+  const profile = user ? profileQuery.data ?? null : null;
+  const orgWide = isOrgWide(profile as any);
+  const own: string[] = profile?.branchIds?.length ? profile.branchIds : [profile?.branchId ?? env.branchId];
+  const branch = orgWide ? chosen ?? '' : chosen && own.includes(chosen) ? chosen : own[0];
+
+  const refetch = profileQuery.refetch;
+  const refresh = useCallback(() => { void refetch(); }, [refetch]);
+  const value = useMemo<Session>(() => {
+    const org: Where = ['organizationId', '==', profile?.organizationId ?? env.orgId];
+    return {
+      loading: user === undefined || (!!user && profileQuery.isLoading),
+      user: user ?? null,
+      profile,
+      active: profile?.status === 'active',
+      staff: isStaff(profile as any),
+      orgWide,
+      can: (p) => can(profile as any, p),
+      branch,
+      setBranch: setChosen,
+      scope: branch ? [org, ['branchId', '==', branch]] : [org],
+      refresh,
+    };
+  }, [user, profile, profileQuery.isLoading, orgWide, branch, refresh]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useChurch(): ChurchSettings {
+  const { data } = useQuery({ queryKey: ['publicSite'], queryFn: () => backend.get('publicSite', env.orgId), staleTime: 300_000 });
+  return { ...churchDefaults, ...(data ?? {}) };
+}
