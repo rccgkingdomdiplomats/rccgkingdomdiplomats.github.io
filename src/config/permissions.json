@@ -12,7 +12,7 @@
     "treasurer": ["finance.view","finance.create","finance.approve","finance.export"],
     "accountant": ["finance.view","finance.create","finance.manage","finance.export"],
     "department_head": [],
-    "follow_up_admin": ["members.view","visitors.view","visitors.create","visitors.follow_up","attendance.view"],
+    "follow_up_admin": ["tasks.manage","members.view","visitors.view","visitors.create","visitors.follow_up","attendance.view"],
     "attendance_admin": ["members.view","visitors.view","attendance.view","attendance.record","attendance.edit","attendance.report"],
     "event_admin": ["events.manage","services.manage","media.manage"],
     "worker": [],

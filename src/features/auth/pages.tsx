@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useSession } from '@/app/auth';
+import { backend } from '@/services/backend';
+import { orgWhere, useList } from '@/services/data';
+import { env } from '@/config/env';
+import { Form, type Field } from '@/components/Form';
+import { Button, Card, ErrorNote, Loading, Success } from '@/components/ui';
+
+const Box = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div className="mx-auto max-w-md px-4 py-10"><Card><h1 className="mb-4 text-2xl font-bold">{title}</h1>{children}</Card></div>
+);
+
+const NotConfigured = () => <p role="alert">Sign-in is not available yet: Firebase has not been configured for this site. See docs/SETUP_GUIDE.md.</p>;
+
+export function Login() {
+  const { user } = useSession();
+  const from = (useLocation().state as { from?: string } | null)?.from ?? '/portal';
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (user) return <Navigate to={from} replace />;
+  if (!backend.configured) return <Box title="Sign in"><NotConfigured /></Box>;
+  return (
+    <Box title="Sign in">
+      <Form submitLabel="Sign in" fields={[
+        { name: 'email', label: 'Email', type: 'email', required: true },
+        { name: 'password', label: 'Password', type: 'password', required: true },
+      ]} onSubmit={(v) => backend.signIn(v.email, v.password)} />
+      <details className="mt-4 text-sm">
+        <summary>Forgot your password?</summary>
+        <label htmlFor="reset" className="mt-2 block">Email</label>
+        <input id="reset" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Button variant="secondary" className="mt-2" onClick={() => { setError(null); backend.resetPassword(email).then(() => setSent(true), setError); }}>Send reset link</Button>
+        {sent && <Success>If an account exists, a reset link has been sent.</Success>}
+        <ErrorNote error={error} />
+      </details>
+      <p className="mt-4 text-sm">New here? <Link className="text-(--primary)" to="/register">Create a member account</Link></p>
+    </Box>
+  );
+}
+
+export function Register() {
+  const { user, profile, loading, refresh } = useSession();
+  const branches = useList('branches', { where: [...orgWhere, ['public', '==', true]] });
+  if (!backend.configured) return <Box title="Create account"><NotConfigured /></Box>;
+  if (loading) return <Loading />;
+  if (profile) return <Navigate to="/portal" replace />;
+  const options = branches.rows.length ? branches.rows.map((b) => [b.id, b.name] as [string, string]) : [[env.branchId, 'Main Branch'] as [string, string]];
+  const fields: Field[] = [
+    { name: 'displayName', label: 'Full name', required: true, max: 100 },
+    { name: 'phone', label: 'Phone', type: 'tel', max: 30 },
+    { name: 'branchId', label: 'Branch', type: 'select', required: true, options, default: env.branchId },
+    ...(user ? [] : [
+      { name: 'email', label: 'Email', type: 'email', required: true },
+      { name: 'password', label: 'Password', type: 'password', required: true, help: 'At least 8 characters.' },
+    ] as Field[]),
+    { name: 'consent', label: 'I agree that the church may hold my details to manage my membership.', type: 'checkbox', required: true },
+  ];
+  return (
+    <Box title="Member account">
+      <p className="mb-4 text-sm text-slate-600">An administrator reviews every application before access is given.</p>
+      <Form key={branches.rows.length} fields={fields} submitLabel="Apply" onSubmit={async (v) => {
+        const account = user ?? await backend.signUp(v.email, v.password);
+        await backend.set('users', account.uid, {
+          organizationId: env.orgId, email: account.email, displayName: v.displayName, phone: v.phone,
+          branchId: v.branchId, status: 'pending', role: 'visitor', createdAt: backend.now(),
+        });
+        refresh();
+      }} />
+    </Box>
+  );
+}

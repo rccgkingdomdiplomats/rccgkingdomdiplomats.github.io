@@ -18,7 +18,7 @@ service cloud.firestore {
         'treasurer': ['finance.view','finance.create','finance.approve','finance.export'],
         'accountant': ['finance.view','finance.create','finance.manage','finance.export'],
         'department_head': [],
-        'follow_up_admin': ['members.view','visitors.view','visitors.create','visitors.follow_up','attendance.view'],
+        'follow_up_admin': ['tasks.manage','members.view','visitors.view','visitors.create','visitors.follow_up','attendance.view'],
         'attendance_admin': ['members.view','visitors.view','attendance.view','attendance.record','attendance.edit','attendance.report'],
         'event_admin': ['events.manage','services.manage','media.manage'],
         'worker': [],
@@ -278,6 +278,14 @@ service cloud.firestore {
       allow delete: if readS('attendance.edit');
     }
 
+    // Who leads what on a given date of a service.
+    match /serviceAssignments/{id} {
+      allow read: if resource.data.published == true || member();
+      allow create: if createS('services.manage');
+      allow update: if updateS('services.manage');
+      allow delete: if readS('services.manage');
+    }
+
     // ---------- communication ----------
     match /announcements/{id} {
       allow read: if (resource.data.published == true && resource.data.audience == 'public')
@@ -438,7 +446,7 @@ service cloud.firestore {
       allow read: if readO('finance.view');
       allow create: if createO('finance.manage')
         && request.resource.data.type in ['asset','liability','equity','income','expense'];
-      allow update: if updateO('finance.manage') && changed().hasOnly(['name','code','active']);
+      allow update: if updateO('finance.manage') && changed().hasOnly(['name','code','active','updatedAt']);
     }
     match /budgets/{id} {
       allow read: if readO('finance.view');
