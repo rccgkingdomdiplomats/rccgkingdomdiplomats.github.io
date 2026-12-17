@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+:root { --primary: #1e3a8a; --accent: #b45309; }
+body { background: #f8fafc; color: #0f172a; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+@layer components {
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 2.5rem; padding: .4rem .9rem; border-radius: .6rem; font-size: .875rem; font-weight: 600; cursor: pointer; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-secondary { background: white; border: 1px solid #cbd5e1; color: #0f172a; }
+  .btn-danger { background: #b91c1c; color: white; }
+  .btn-ghost { color: #475569; }
+  .input { display: block; width: 100%; min-height: 2.5rem; border: 1px solid #cbd5e1; border-radius: .6rem; background: white; padding: .4rem .7rem; }
+  .input[aria-invalid="true"] { border-color: #b91c1c; }
+  .card { background: white; border: 1px solid #e2e8f0; border-radius: 1rem; padding: 1.1rem; }
+  .hero { background: linear-gradient(135deg, var(--primary), #0f172a); background-size: cover; background-position: center; }
+}
+
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Tables become labelled cards on small screens. */
+@media (max-width: 640px) {
+  table.responsive thead { display: none; }
+  table.responsive tr { display: block; padding: .5rem 0; }
+  table.responsive td { display: flex; justify-content: space-between; gap: 1rem; text-align: right; overflow-wrap: anywhere; }
+  table.responsive td::before { content: attr(data-label); font-weight: 600; color: #64748b; text-align: left; }
+}
+
+@media print {
+  body:has(dialog[open] .print-area) main { visibility: hidden; }
+  dialog[open] { position: static; max-height: none; box-shadow: none; }
+}

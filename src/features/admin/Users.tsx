@@ -20,7 +20,7 @@ export function Users() {
   const users = useList('users', { where: [...session.scope, ['status', '==', tab]] });
   const members = useList('members', { where: session.scope, enabled: session.can('members.view') });
   const branches = useBranches();
-  const roles = assignableRoles(me);
+  const roles = assignableRoles(me as any);
   const manageable = (u: Row) => u.id !== me.id && u.role !== 'owner' && roles.includes(u.role);
 
   const save = useAction(async ({ user, v }: { user: Row; v: Values }) => {
