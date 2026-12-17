@@ -1,0 +1,182 @@
+import { useState } from 'react';
+import { useSession, useChurch } from '@/app/auth';
+import { backend } from '@/services/backend';
+import { audit, orgWhere, useAction, useDoc, useList } from '@/services/data';
+import { uploadImage, uploadsConfigured } from '@/services/cloudinary';
+import { env } from '@/config/env';
+import { churchDefaults } from '@/config/church.config';
+import permissions from '@/config/permissions.json';
+import { roleLabel } from '@/config/permissions';
+import { Form, type Field } from '@/components/Form';
+import { useBranches } from '@/components/Resource';
+import { Badge, Button, Card, Empty, ErrorNote, Loading, PageHeader, Success, Table, Tabs } from '@/components/ui';
+import { Calendar } from '@/components/Calendar';
+import { daysUntilBirthday } from '@/utils/birthdays';
+import { formatDate, today } from '@/utils/format';
+import type { Row } from '@/services/types';
+
+export function Birthdays() {
+  const session = useSession();
+  const [view, setView] = useState('upcoming');
+  const members = useList('members', { where: session.scope, orderBy: ['fullName', 'asc'], limit: 1000 });
+  const published = useList('birthdayPublications', { where: orgWhere });
+  const now = today();
+  const withDob = members.rows.filter((m) => m.dob && m.status !== 'archived').map((m) => ({ ...m, days: daysUntilBirthday(m.dob, now) }) as Row).sort((a, b) => a.days - b.days);
+  const toggle = useAction(async (m: Row) => {
+    if (published.rows.some((p) => p.id === m.id)) await backend.remove('birthdayPublications', m.id);
+    else {
+      await backend.set('birthdayPublications', m.id, {
+        organizationId: m.organizationId, branchId: m.branchId, name: m.preferredName || m.fullName,
+        month: Number(m.dob.slice(5, 7)), day: Number(m.dob.slice(8, 10)), photoUrl: m.publishPhoto ? m.photoUrl ?? '' : '',
+      });
+    }
+    await audit(session.profile!, 'birthdayPublications.toggle', m.id);
+  });
+  const list = view === 'today' ? withDob.filter((m) => m.days === 0) : withDob.filter((m) => m.days <= 30);
+  return (
+    <>
+      <PageHeader title="Birthdays" description="Nothing is public until the member agrees and an administrator publishes it. Birth years are never published." />
+      <Tabs value={view} onChange={setView} tabs={[['today', 'Today'], ['upcoming', 'Next 30 days'], ['calendar', 'Calendar']]} />
+      <ErrorNote error={members.error ?? toggle.error} />
+      {members.isLoading ? <Loading /> : view === 'calendar'
+        ? <Calendar items={withDob.flatMap((m) => [Number(now.slice(0, 4)), Number(now.slice(0, 4)) + 1].map((y) => ({ date: `${y}${m.dob.slice(4)}`, label: m.fullName })))} />
+        : list.length === 0 ? <Empty>No birthdays in this period.</Empty> : (
+          <Table head={['Name', 'Birthday', 'In', 'Consent', '']} rows={list.map((m) => ({
+            key: m.id, cells: [m.fullName, formatDate(m.dob).slice(0, 5), m.days === 0 ? 'Today' : `${m.days} days`, m.publishBirthday ? 'Yes' : 'No',
+              session.can('communications.publish') && m.publishBirthday
+                ? <Button variant="secondary" onClick={() => toggle.mutate(m)}>{published.rows.some((p) => p.id === m.id) ? 'Unpublish' : 'Publish greeting'}</Button> : null],
+          }))} />
+        )}
+    </>
+  );
+}
+
+export function Media() {
+  const session = useSession();
+  const me = session.profile!;
+  const branches = useBranches();
+  const q = useList('mediaAssets', { where: session.scope });
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const change = useAction(async ({ m, approved }: { m: Row; approved?: boolean }) => {
+    if (approved === undefined) await backend.remove('mediaAssets', m.id);
+    else await backend.update('mediaAssets', m.id, { approved });
+    await audit(me, approved === undefined ? 'media.delete' : approved ? 'media.publish' : 'media.unpublish', m.id);
+  });
+  const add = useAction(async (file: File) => {
+    setBusy(true); setError(null);
+    try {
+      const url = await uploadImage(file);
+      await backend.set('mediaAssets', backend.newId('mediaAssets'), {
+        organizationId: me.organizationId, branchId: session.branch || branches[0]?.id || env.branchId, title: title || file.name,
+        url, approved: false, uploadedBy: me.id, createdAt: backend.now(),
+      });
+      setTitle('');
+    } catch (e) { setError(e); }
+    setBusy(false);
+  });
+  return (
+    <>
+      <PageHeader title="Public gallery" description="Public photographs only. Never upload identity documents or private records: anyone with an image link can open it." />
+      {session.can('media.manage') && (
+        <Card className="mb-4">
+          {!uploadsConfigured ? <p className="text-sm">Uploads are off until Cloudinary is configured (see the setup guide).</p> : (
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="text-sm">Caption<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+              <input type="file" aria-label="Choose image" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && add.mutate(e.target.files[0])} />
+              {busy && <Loading />}
+            </div>
+          )}
+          <ErrorNote error={error} />
+        </Card>
+      )}
+      <ErrorNote error={q.error ?? change.error} />
+      {q.rows.length === 0 ? <Empty>No images yet.</Empty> : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{q.rows.map((m) => (
+          <Card key={m.id}>
+            <img src={m.url} alt={m.title} className="aspect-video w-full rounded-lg object-cover" />
+            <p className="my-2 text-sm">{m.title} <Badge>{m.approved ? 'approved' : 'pending'}</Badge></p>
+            <div className="flex gap-2">
+              {session.can('communications.publish') && <Button variant="secondary" onClick={() => change.mutate({ m, approved: !m.approved })}>{m.approved ? 'Unpublish' : 'Approve'}</Button>}
+              <Button variant="ghost" onClick={() => confirm('Remove this image from the gallery?') && change.mutate({ m })}>Remove</Button>
+            </div>
+          </Card>))}
+        </div>
+      )}
+    </>
+  );
+}
+
+const SETTINGS: Field[] = [
+  { name: 'name', label: 'Church name', required: true }, { name: 'tagline', label: 'Tagline' },
+  { name: 'welcome', label: 'Welcome message', type: 'textarea' }, { name: 'about', label: 'About us', type: 'textarea' },
+  { name: 'vision', label: 'Vision', type: 'textarea' }, { name: 'mission', label: 'Mission', type: 'textarea' },
+  { name: 'leadership', label: 'Leadership (names and roles, one per line)', type: 'textarea' },
+  { name: 'logoUrl', label: 'Logo', type: 'image' }, { name: 'heroImageUrl', label: 'Homepage banner', type: 'image' },
+  { name: 'primaryColor', label: 'Main colour', type: 'color' }, { name: 'accentColor', label: 'Accent colour', type: 'color' },
+  { name: 'address', label: 'Address' }, { name: 'phone', label: 'Phone' }, { name: 'email', label: 'Email', type: 'email' },
+  { name: 'whatsapp', label: 'WhatsApp number (with country code)', help: 'For example 234803…' },
+  { name: 'facebook', label: 'Facebook page', type: 'url' }, { name: 'youtube', label: 'YouTube channel', type: 'url' }, { name: 'instagram', label: 'Instagram', type: 'url' },
+];
+
+export function Settings() {
+  const session = useSession();
+  const church = useChurch();
+  const doc = useDoc('publicSite', env.orgId);
+  const [saved, setSaved] = useState(false);
+  const save = useAction(async (v: Record<string, unknown>) => {
+    await backend.set('publicSite', env.orgId, { ...v, organizationId: env.orgId, currency: churchDefaults.currency, timezone: churchDefaults.timezone });
+    await audit(session.profile!, 'settings.update', env.orgId);
+    setSaved(true);
+  });
+  if (doc.isLoading) return <Loading />;
+  return (
+    <>
+      <PageHeader title="Church settings" description="Branding and public website text. Currency is NGN and timezone Africa/Lagos." />
+      {saved && <Success>Saved.</Success>}
+      <Card><Form fields={SETTINGS} initial={church} onSubmit={(v) => save.mutateAsync(v)} /></Card>
+    </>
+  );
+}
+
+/** One-time creation of the organisation, public site and first branch by the owner. */
+export function Setup() {
+  const session = useSession();
+  const me = session.profile!;
+  const org = useDoc('organizations', env.orgId);
+  const run = useAction(async (v: Record<string, any>) => {
+    const organizationId = env.orgId;
+    await backend.set('organizations', organizationId, { organizationId, name: v.name, currency: 'NGN', timezone: 'Africa/Lagos', createdBy: me.id, createdAt: backend.now() });
+    await backend.set('branches', env.branchId, { organizationId, branchId: env.branchId, name: v.branch, address: v.address, phone: '', public: true, createdAt: backend.now() });
+    await backend.set('publicSite', organizationId, { ...churchDefaults, organizationId, name: v.name, address: v.address });
+    await backend.update('users', me.id, { displayName: me.displayName });
+    await audit(me, 'organization.bootstrap', organizationId);
+  });
+  if (org.isLoading) return <Loading />;
+  if (org.data) return <><PageHeader title="Setup" /><Success>Setup is complete. Next: church settings, departments and services.</Success></>;
+  if (me.role !== 'owner') return <Empty>Only the owner can run first-time setup.</Empty>;
+  return (
+    <>
+      <PageHeader title="First-time setup" description="Creates your church and its first branch. This runs once." />
+      <Card className="max-w-xl">
+        <Form submitLabel="Create church" onSubmit={(v) => run.mutateAsync(v)} fields={[
+          { name: 'name', label: 'Church name', required: true, default: churchDefaults.name },
+          { name: 'branch', label: 'First branch', required: true, default: 'Main Branch' },
+          { name: 'address', label: 'Address' },
+        ]} />
+      </Card>
+    </>
+  );
+}
+
+export function Roles() {
+  const perms = [...new Set(Object.values(permissions.roles).flat())].filter((p) => p !== '*').sort();
+  const roles = Object.entries(permissions.roles as Record<string, string[]>).filter(([, p]) => p.length);
+  return (
+    <>
+      <PageHeader title="Roles and permissions" description="What each role can do. Department heads get their powers from their department, not from this table. The owner can grant extra permissions to one person under Accounts." />
+      <Table head={['Permission', ...roles.map(([r]) => roleLabel(r))]} rows={perms.map((p) => ({ key: p, cells: [p, ...roles.map(([, list]) => (list.includes('*') || list.includes(p) ? '✓' : ''))] }))} />
+    </>
+  );
+}
