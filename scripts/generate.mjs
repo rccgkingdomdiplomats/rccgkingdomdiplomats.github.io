@@ -41,6 +41,7 @@ export function indexes() {
       out.push({ collectionGroup, queryScope: 'COLLECTION', fields: [{ fieldPath: eq, order: 'ASCENDING' }, { fieldPath: field, order }] });
     }
   }
+  out.push({ collectionGroup: 'meetings', queryScope: 'COLLECTION', fields: [{ fieldPath: 'organizationId', order: 'ASCENDING' }, { fieldPath: 'participantUids', arrayConfig: 'CONTAINS' }] });
   return { indexes: out, fieldOverrides: [] };
 }
 
