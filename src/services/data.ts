@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { backend } from './backend';
+import { backend } from '@/services/backend';
 import type { ListOptions, Row, Where } from './types';
 import { env } from '@/config/env';
 

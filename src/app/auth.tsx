@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { backend } from '@/services/backend';
 import type { AuthUser, Row, Where } from '@/services/types';
@@ -29,7 +29,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [user, setUser] = useState<AuthUser | null | undefined>(undefined);
   const [chosen, setChosen] = useState<string | null>(null);
-  useEffect(() => backend.onAuth((u) => { setUser(u); client.clear(); }), [client]);
+  const lastUid = useRef<string | null | undefined>(undefined);
+  useEffect(() => backend.onAuth((u) => {
+    const uid = u?.uid ?? null;
+    // When the account changes, drop the previous person's cached data and refetch what is on screen.
+    if (lastUid.current !== undefined && lastUid.current !== uid) void client.resetQueries();
+    lastUid.current = uid;
+    setUser(u);
+  }), [client]);
 
   const profileQuery = useQuery({
     queryKey: ['profile', user?.uid],

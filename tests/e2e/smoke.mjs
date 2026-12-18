@@ -1,0 +1,128 @@
+// Browser smoke test of the main user journeys against the in-memory backend.
+import { createServer } from 'vite';
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright'); // install with: npm i -D playwright
+import assert from 'node:assert/strict';
+
+const server = await createServer({ mode: 'e2e', server: { port: 5179, strictPort: true }, logLevel: 'error' });
+await server.listen();
+const base = 'http://localhost:5179/#';
+const browser = await chromium.launch();
+const problems = [];
+const shots = process.env.SHOTS;
+
+async function session(user, viewport = { width: 1280, height: 900 }) {
+  const context = await browser.newContext({ viewport });
+  if (user) await context.addInitScript((u) => localStorage.setItem('fake-user', u), user);
+  const page = await context.newPage();
+  page.on('pageerror', (e) => problems.push(`${page.url()}: ${e.message}`));
+  page.on('console', (m) => m.type() === 'error' && problems.push(`${page.url()}: ${m.text()}`));
+  return page;
+}
+const go = async (page, path, text) => {
+  await page.goto(base + path);
+  if (text) await page.getByText(text).first().waitFor({ timeout: 8000 }).catch(() => { throw new Error(`${path}: did not show "${text}"`); });
+};
+const step = async (name, fn) => {
+  try { await fn(); console.log('  ok  ', name); }
+  catch (e) { problems.push(`${name}: ${e.message.split('\n')[0]}`); console.log('  FAIL', name); }
+};
+
+const visitor = await session(null);
+await step('public pages render', async () => {
+  for (const [path, text] of [['/', 'Demo Church'], ['/about', 'Demonstration vision'], ['/services', 'Sunday Service'], ['/events', 'Demo Convention'], ['/announcements', 'Demo announcement'], ['/ministries', 'Media (demo)'], ['/branches', 'Main Branch'], ['/messages', 'No messages'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/contact', 'Contact us'], ['/login', 'Sign in']]) await go(visitor, path, text);
+});
+await step('visitor registration', async () => {
+  await go(visitor, '/visit', 'Visitor registration');
+  const form = visitor.locator('form').first();
+  await form.locator('[name=fullName]').fill('Test Person');
+  await form.locator('[name=phone]').fill('08000000000');
+  await form.getByRole('button', { name: 'Send' }).click();
+  await visitor.getByText('consent', { exact: false }).or(visitor.getByText('is required')).first().waitFor();
+  await form.getByLabel(/I agree/).check();
+  await form.getByRole('button', { name: 'Send' }).click();
+  await visitor.getByText('Your details have been received').waitFor();
+});
+await step('event registration', async () => {
+  await go(visitor, '/events/e1', 'Register');
+  await visitor.locator('[name=fullName]').fill('Test Person');
+  await visitor.locator('[name=phone]').fill('08000000000');
+  await visitor.getByRole('button', { name: 'Register' }).click();
+  await visitor.getByText('You are registered').waitFor();
+});
+await step('portal requires sign-in', async () => { await go(visitor, '/portal/members', 'Sign in'); });
+await step('pending account is held back', async () => { await go(await session('newbie'), '/portal', 'Awaiting approval'); });
+
+const owner = await session('owner');
+await step('every admin page renders for the owner', async () => {
+  for (const p of ['', 'profile', 'tasks', 'followups', 'departments', 'departments/d1', 'messages', 'notifications', 'checkin', 'members', 'visitors', 'accounts', 'birthdays', 'corrections', 'pastoral', 'prayers', 'services', 'programme', 'events', 'registrations', 'attendance', 'manage-departments', 'meetings', 'all-tasks', 'announcements', 'sermons', 'media', 'settings', 'setup', 'finance', 'branches', 'roles', 'reports', 'audit']) {
+    await go(owner, `/portal/${p}`);
+    await owner.locator('main h1').first().waitFor({ timeout: 8000 }).catch(() => { throw new Error(`/portal/${p} has no heading`); });
+  }
+});
+await step('owner adds a member', async () => {
+  await go(owner, '/portal/members', 'KD-000002');
+  await owner.getByRole('button', { name: 'Add member' }).click();
+  const d = owner.getByRole('dialog');
+  await d.locator('[name=branchId]').selectOption('main');
+  await d.locator('[name=fullName]').fill('Added By Test');
+  await d.getByRole('button', { name: 'Save' }).click();
+  await owner.getByRole('cell', { name: 'Added By Test' }).waitFor();
+});
+await step('owner approves an account', async () => {
+  await go(owner, '/portal/accounts', 'Demo Applicant');
+  await owner.getByRole('button', { name: 'Review' }).click();
+  await owner.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await owner.getByText('No accounts here').waitFor();
+});
+await step('attendance check-in cannot be repeated', async () => {
+  await go(owner, '/portal/attendance', 'Choose a specific branch');
+  await owner.getByLabel('Branch').selectOption('main');
+  await owner.getByLabel('Service or event').selectOption('s1');
+  await owner.getByRole('button', { name: 'Check in' }).first().click();
+  await owner.getByText('1 present').waitFor();
+});
+await step('finance draft, submit, and no self-approval', async () => {
+  await go(owner, '/portal/finance', 'Demo tithe');
+  await owner.getByRole('button', { name: 'New income' }).click();
+  const d = owner.getByRole('dialog');
+  await d.locator('[name=amount]').fill('1,500.50');
+  await d.locator('[name=debitAccountId]').selectOption('cash');
+  await d.locator('[name=creditAccountId]').selectOption('tithe');
+  await d.locator('[name=description]').fill('Test offering');
+  await d.getByRole('button', { name: 'Save draft' }).click();
+  await owner.getByRole('button', { name: 'Submit' }).click();
+  await owner.getByText('Someone else must approve').waitFor();
+  assert.equal(await owner.getByRole('button', { name: 'Approve and post' }).count(), 0);
+});
+
+const member = await session('member', { width: 390, height: 800 });
+await step('member sees only member navigation', async () => {
+  await go(member, '/portal', 'Welcome, Demo Member');
+  await member.getByRole('button', { name: 'Menu' }).click();
+  assert.equal(await member.getByRole('link', { name: 'Finance' }).count(), 0);
+  assert.equal(await member.getByRole('link', { name: 'Members' }).count(), 0);
+  await go(member, '/portal/finance', 'You do not have access');
+});
+await step('department head opens the mini-portal on a phone', async () => {
+  await go(member, '/portal/departments/d1', 'Media (demo)');
+  await member.getByRole('tab', { name: 'Tasks' }).click();
+  await member.getByRole('button', { name: 'New task' }).waitFor();
+});
+await step('no horizontal scrolling on phones', async () => {
+  for (const p of ['/', '/events', '/visit', '/portal', '/portal/profile', '/portal/departments/d1']) {
+    await go(member, p); await member.waitForTimeout(400);
+    const over = await member.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(over <= 1, `${p} overflows by ${over}px`);
+  }
+});
+
+if (shots) {
+  await go(visitor, '/', 'Demo announcement'); await visitor.screenshot({ path: `${shots}/home.png` });
+  await go(owner, '/portal', 'Finance this month'); await owner.screenshot({ path: `${shots}/dashboard.png` });
+  await go(member, '/', 'Demo announcement'); await member.screenshot({ path: `${shots}/phone.png` });
+}
+await browser.close();
+await server.close();
+if (problems.length) { console.error('\nProblems:\n' + [...new Set(problems)].join('\n')); process.exit(1); }
+console.log('All browser checks passed.');

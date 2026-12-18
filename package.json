@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run tests/unit",
-    "test:rules": "firebase emulators:exec --only firestore --project demo-church \"vitest run tests/security\"",
-    "emulators": "firebase emulators:start --project demo-church",
+    "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore --project demo-church \"vitest run tests/security\"",
+    "emulators": "npx -y firebase-tools@15 emulators:start --project demo-church",
     "rules:generate": "node scripts/generate.mjs",
     "test:e2e": "node tests/e2e/smoke.mjs"
   },
