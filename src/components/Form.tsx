@@ -24,7 +24,7 @@ export function schemaFor(fields: Field[]) {
     let s = z.string().trim().max(f.max ?? (f.type === 'textarea' ? 3000 : 300), `${f.label} is too long`);
     if (f.required) s = s.min(f.type === 'password' ? 8 : 1, f.type === 'password' ? 'Use at least 8 characters' : need);
     if (f.type === 'email') return [f.name, s.refine((v) => !v || /^\S+@\S+\.\S+$/.test(v), 'Enter a valid email')];
-    if (f.type === 'url' || f.type === 'image') return [f.name, s.max(600).refine((v) => !v || v.startsWith('https://'), 'Links must start with https://')];
+    if (f.type === 'url' || f.type === 'image') return [f.name, s.max(600).refine((v) => !v || v.startsWith('https://') || (f.type === 'image' && /^\/[\w./-]+$/.test(v)), 'Links must start with https://')];
     return [f.name, s];
   })));
 }

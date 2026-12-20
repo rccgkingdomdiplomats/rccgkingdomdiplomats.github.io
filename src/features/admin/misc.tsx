@@ -109,15 +109,15 @@ export function Media() {
 }
 
 const SETTINGS: Field[] = [
-  { name: 'name', label: 'Church name', required: true }, { name: 'tagline', label: 'Tagline' },
+  { name: 'name', label: 'Short name (header)', required: true }, { name: 'fullName', label: 'Full name (footer)' }, { name: 'tagline', label: 'Tagline' },
   { name: 'welcome', label: 'Welcome message', type: 'textarea' }, { name: 'about', label: 'About us', type: 'textarea' },
   { name: 'vision', label: 'Vision', type: 'textarea' }, { name: 'mission', label: 'Mission', type: 'textarea' },
   { name: 'leadership', label: 'Leadership (names and roles, one per line)', type: 'textarea' },
-  { name: 'logoUrl', label: 'Logo', type: 'image' }, { name: 'heroImageUrl', label: 'Homepage banner', type: 'image' },
+  { name: 'logoUrl', label: 'Logo', type: 'image' }, { name: 'parentLogoUrl', label: 'Parent church (RCCG) logo', type: 'image' }, { name: 'heroImageUrl', label: 'Homepage banner', type: 'image' },
   { name: 'primaryColor', label: 'Main colour', type: 'color' }, { name: 'accentColor', label: 'Accent colour', type: 'color' },
   { name: 'address', label: 'Address' }, { name: 'phone', label: 'Phone' }, { name: 'email', label: 'Email', type: 'email' },
   { name: 'whatsapp', label: 'WhatsApp number (with country code)', help: 'For example 234803…' },
-  { name: 'facebook', label: 'Facebook page', type: 'url' }, { name: 'youtube', label: 'YouTube channel', type: 'url' }, { name: 'instagram', label: 'Instagram', type: 'url' },
+  { name: 'facebook', label: 'Facebook page', type: 'url' }, { name: 'threads', label: 'Threads', type: 'url' }, { name: 'youtube', label: 'YouTube channel', type: 'url' }, { name: 'instagram', label: 'Instagram', type: 'url' },
 ];
 
 export function Settings() {

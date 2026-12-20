@@ -111,7 +111,7 @@ export function ImageInput({ value, onChange, label, id }: { value: string; onCh
       )}
       {state.busy && <Loading />}
       <ErrorNote error={state.error} />
-      {value.startsWith('https://') && <img src={value} alt="" className="mt-2 max-h-28 rounded-lg" />}
+      {(value.startsWith('https://') || value.startsWith('/')) && <img src={value} alt="" className="mt-2 max-h-28 rounded-lg" />}
     </div>
   );
 }

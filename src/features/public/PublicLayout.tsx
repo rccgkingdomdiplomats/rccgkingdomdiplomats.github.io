@@ -26,7 +26,7 @@ export function PublicLayout() {
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-2 font-bold">
             {church.logoUrl && <img src={church.logoUrl} alt="" className="size-9 rounded" />}
-            <span>{church.name}</span>
+            <span className="leading-tight">{church.name}</span>
           </Link>
           <nav aria-label="Main" className="ml-auto hidden flex-wrap gap-1 xl:flex">{links}</nav>
           <Link to={user ? '/portal' : '/login'} className="btn btn-primary ml-auto whitespace-nowrap xl:ml-2">{user ? 'My portal' : 'Sign in'}</Link>
@@ -40,7 +40,7 @@ export function PublicLayout() {
       <footer className="mt-12 bg-slate-900 px-4 py-8 text-sm text-slate-300">
         <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-6">
           <div>
-            <p className="font-semibold text-white">{church.name}</p>
+            <div className="mb-2 flex items-center gap-2">{church.parentLogoUrl && <img src={church.parentLogoUrl} alt="RCCG" className="size-10 rounded-full bg-white p-0.5" />}<p className="font-semibold text-white">{church.fullName}</p></div>
             <p>{church.address}</p>
             <p>{[church.phone, church.email].filter(Boolean).join(' · ')}</p>
           </div>
@@ -48,6 +48,7 @@ export function PublicLayout() {
             {church.facebook && <a href={church.facebook} target="_blank" rel="noreferrer">Facebook</a>}
             {church.youtube && <a href={church.youtube} target="_blank" rel="noreferrer">YouTube</a>}
             {church.instagram && <a href={church.instagram} target="_blank" rel="noreferrer">Instagram</a>}
+            {church.threads && <a href={church.threads} target="_blank" rel="noreferrer">Threads</a>}
             <Link to="/visit">Plan a visit</Link>
           </div>
         </div>

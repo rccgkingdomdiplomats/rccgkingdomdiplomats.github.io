@@ -1,8 +1,10 @@
 /** Defaults used until an administrator saves settings in Admin -> Church settings. */
 export const churchDefaults = {
-  name: 'RCCG Kingdom Diplomats',
+  name: 'RCCG Kingdom Diplomats Zonal HQ',
+  fullName: 'The Redeemed Christian Church of God, Kingdom Diplomats Zonal HQ',
   tagline: 'Ambassadors of the Kingdom',
-  logoUrl: '',
+  logoUrl: `${import.meta.env.BASE_URL}kd-logo.jpg`,
+  parentLogoUrl: `${import.meta.env.BASE_URL}rccg-logo.png`,
   heroImageUrl: '',
   primaryColor: '#1e3a8a',
   accentColor: '#b45309',
@@ -15,9 +17,10 @@ export const churchDefaults = {
   phone: '',
   email: '',
   whatsapp: '',
-  facebook: '',
+  facebook: 'https://web.facebook.com/RCCGKingdomDiplomats/',
   youtube: '',
-  instagram: '',
+  instagram: 'https://www.instagram.com/rccgkingdomdiplomats/',
+  threads: 'https://www.threads.com/@rccgkingdomdiplomats',
   currency: 'NGN',
   timezone: 'Africa/Lagos',
 };
