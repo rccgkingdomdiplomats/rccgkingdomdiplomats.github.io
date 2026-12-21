@@ -21,7 +21,7 @@ export function Profile() {
   const m = member.data;
   const prefs = useAction(async (v: Values) => {
     await backend.update('members', me.memberId, { contactPreference: v.contactPreference, publishBirthday: v.publishBirthday, publishPhoto: v.publishPhoto, updatedAt: backend.now() });
-    if (!v.publishBirthday || !v.publishPhoto) await backend.remove('birthdayPublications', me.memberId).catch(() => undefined);
+    if (!v.publishBirthday) await backend.remove('birthdayPublications', me.memberId).catch(() => undefined);
     setSent('Preferences saved.');
   });
   const correction = useAction(async (v: Values) => {
