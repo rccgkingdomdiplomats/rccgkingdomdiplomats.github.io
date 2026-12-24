@@ -6,18 +6,15 @@ const read = (p) => readFileSync(new URL(p, root), 'utf8');
 
 export function rulesBlock() {
   const data = JSON.parse(read('src/config/permissions.json'));
-  const map = (obj) => Object.entries(obj)
-    .map(([k, v]) => `        '${k}': [${v.map((x) => `'${x}'`).join(',')}]`).join(',\n');
+  // A chain of conditions, so each check evaluates only the matching role's list.
+  // (A map literal is rebuilt on every call and exhausts Firestore's 1000-expression limit.)
+  const chain = (obj) => Object.entries(obj).map(([k, v]) => `role == '${k}' ? [${v.map((x) => `'${x}'`).join(',')}]`).join('\n        : ') + '\n        : []';
   return `// GENERATED:START
     function rolePerms(role) {
-      return {
-${map(data.roles)}
-      }.get(role, []);
+      return ${chain(data.roles)};
     }
     function assignable(role) {
-      return {
-${map(data.assignable)}
-      }.get(role, []);
+      return ${chain(data.assignable)};
     }
     function orgWideRoles() { return [${data.orgWide.map((r) => `'${r}'`).join(',')}]; }
     // GENERATED:END`;
