@@ -26,8 +26,9 @@ Do **not** add a bank card or upgrade Firebase to Blaze. Nothing in this system 
 
 1. Go to https://console.firebase.google.com and click **Create a project**. Name it, for example, `rccg-kingdom-diplomats`. Turn Google Analytics off.
 2. **Build -> Authentication -> Get started -> Email/Password -> Enable -> Save.**
+2b. To allow **Continue with Google**: Authentication -> Sign-in method -> **Google** -> Enable -> choose a support email -> Save. A Google account that signs in for the first time becomes a *pending* application like any other, and an administrator must still approve it.
 3. **Build -> Firestore Database -> Create database.** Choose **production mode** and a nearby region (for Nigeria, `europe-west1` or `europe-west2` are the closest commonly offered; the choice cannot be changed later).
-4. **Project settings (gear icon) -> Your apps -> Web (`</>`) -> register the app.** Copy the config values: `apiKey`, `authDomain`, `projectId`, `messagingSenderId`, `appId`. Enter them as the GitHub variables from Part B, and (for local work) in `.env`.
+4. **Project settings (gear icon) -> Your apps -> Web (`</>`) -> register the app.** Copy the config values: `apiKey`, `authDomain`, `projectId`, `messagingSenderId`, `appId`. Enter them as the GitHub variables from Part B, and (for local work) in `.env`. (This project already contains this church's values as defaults, so the variables are optional.)
 5. **Authentication -> Settings -> Authorized domains -> Add** `rccgkingdomdiplomats.github.io` (and your custom domain if any).
 6. Publish the security rules and indexes (needed once, and after any change to the rules). On your computer, in the project folder:
    ```bash
@@ -37,6 +38,14 @@ Do **not** add a bank card or upgrade Firebase to Blaze. Nothing in this system 
    ```
    Indexes take a few minutes to build. Until they finish some lists show an error saying an index is needed.
 7. Optional but recommended, to reduce spam on the public forms: **App Check -> Apps -> your web app -> reCAPTCHA v3**, register a key, put the *site key* in `VITE_FIREBASE_APPCHECK_KEY`, and only after confirming the site still works, choose *Enforce* for Firestore.
+
+### No computer needed: publishing the rules from the browser
+
+You can do step 6 above without any command line, in either of two ways.
+
+**Easiest (once, by hand):** Firebase console -> Firestore Database -> **Rules** tab -> delete everything -> open `firestore.rules` on GitHub, click *Copy raw file*, paste it in -> **Publish**. Repeat whenever `firestore.rules` changes. Indexes: Firestore Database -> **Indexes** -> *Composite* -> add the ones listed in `firestore.indexes.json` (fields in order; the first is `organizationId` ascending), or open a page that needs one: the browser's developer console shows a link that creates it.
+
+**Automatic:** the repository has a workflow that publishes both files whenever they change. It needs one secret: Firebase console -> Project settings (gear) -> **Service accounts** -> **Generate new private key** (downloads a JSON file). In GitHub: Settings -> Secrets and variables -> Actions -> **Secrets** -> New repository secret named `FIREBASE_SERVICE_ACCOUNT`, paste the whole file contents. Then Actions -> *Publish database rules* -> Run workflow. Treat that file like a password: never post it in chat or commit it, and delete it from your downloads afterwards. If the run reports a permissions error, enable the *Firebase Rules API* and *Cloud Firestore API* for the project in Google Cloud Console.
 
 ## Part D - Cloudinary (optional)
 

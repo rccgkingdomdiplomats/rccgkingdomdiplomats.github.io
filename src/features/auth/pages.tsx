@@ -13,6 +13,19 @@ const Box = ({ title, children }: { title: string; children: React.ReactNode }) 
 
 const NotConfigured = () => <p role="alert">Sign-in is not available yet: Firebase has not been configured for this site. See docs/SETUP_GUIDE.md.</p>;
 
+function GoogleButton() {
+  const [error, setError] = useState<unknown>(null);
+  return (
+    <div className="mt-4">
+      <p className="mb-2 text-center text-xs text-slate-500">or</p>
+      <Button variant="secondary" className="w-full" onClick={() => { setError(null); backend.signInWithGoogle().catch((e) => { if (e?.code !== 'auth/popup-closed-by-user') setError(e); }); }}>
+        Continue with Google
+      </Button>
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
 export function Login() {
   const { user } = useSession();
   const from = (useLocation().state as { from?: string } | null)?.from ?? '/portal';
@@ -27,6 +40,7 @@ export function Login() {
         { name: 'email', label: 'Email', type: 'email', required: true },
         { name: 'password', label: 'Password', type: 'password', required: true },
       ]} onSubmit={(v) => backend.signIn(v.email, v.password)} />
+      <GoogleButton />
       <details className="mt-4 text-sm">
         <summary>Forgot your password?</summary>
         <label htmlFor="reset" className="mt-2 block">Email</label>
@@ -60,6 +74,7 @@ export function Register() {
   return (
     <Box title="Member account">
       <p className="mb-4 text-sm text-slate-600">An administrator reviews every application before access is given.</p>
+      {!user && <><GoogleButton /><p className="my-3 text-center text-xs text-slate-500">or fill in the form</p></>}
       <Form key={branches.rows.length} fields={fields} submitLabel="Apply" onSubmit={async (v) => {
         const account = user ?? await backend.signUp(v.email, v.password);
         await backend.set('users', account.uid, {

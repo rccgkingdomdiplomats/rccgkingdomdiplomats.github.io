@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
   connectAuthEmulator, createUserWithEmailAndPassword, getAuth, onAuthStateChanged, sendEmailVerification,
-  sendPasswordResetEmail, signInWithEmailAndPassword, signOut,
+  sendPasswordResetEmail, signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut,
 } from 'firebase/auth';
 import {
   collection, connectFirestoreEmulator, deleteDoc, doc, getCountFromServer, getDoc, getDocs, getFirestore, limit,
@@ -39,6 +39,7 @@ function create(): Backend {
     configured: true,
     onAuth: (cb) => onAuthStateChanged(auth, (u) => cb(u ? toUser(u) : null)),
     signIn: async (email, password) => void (await signInWithEmailAndPassword(auth, email, password)),
+    signInWithGoogle: async () => void (await signInWithPopup(auth, new GoogleAuthProvider())),
     signUp: async (email, password) => {
       const { user } = await createUserWithEmailAndPassword(auth, email, password);
       sendEmailVerification(user).catch(() => undefined);

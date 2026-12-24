@@ -1,0 +1,32 @@
+name: Publish database rules
+# Publishes firestore.rules and firestore.indexes.json to Firebase whenever they change on main.
+# Needs one repository secret, FIREBASE_SERVICE_ACCOUNT (see docs/SETUP_GUIDE.md, "No computer needed").
+on:
+  push:
+    branches: [main]
+    paths: [firestore.rules, firestore.indexes.json, firebase.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    env:
+      SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for credentials
+        id: check
+        run: |
+          if [ -z "$SA" ]; then echo "FIREBASE_SERVICE_ACCOUNT is not set; skipping. Add it to publish rules automatically."; echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.go == 'true'
+        with: { node-version: 22 }
+      - name: Deploy rules and indexes
+        if: steps.check.outputs.go == 'true'
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx -y firebase-tools@15 deploy --only firestore:rules,firestore:indexes --project rccg-kingdom-diplomats --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"

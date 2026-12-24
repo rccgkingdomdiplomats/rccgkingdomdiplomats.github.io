@@ -51,6 +51,7 @@ export const backend: Backend = {
   configured: true,
   onAuth: (cb) => { notifyAuth = cb; cb(current()); return () => undefined; },
   signIn: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); notifyAuth(current()); },
+  signInWithGoogle: async () => { localStorage.setItem('fake-user', 'member'); notifyAuth(current()); },
   signUp: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); return current()!; },
   signOut: async () => { localStorage.removeItem('fake-user'); notifyAuth(null); },
   resetPassword: async () => undefined,

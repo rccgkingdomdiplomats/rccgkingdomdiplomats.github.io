@@ -6,6 +6,7 @@ export interface Backend {
   configured: boolean;
   onAuth(cb: (user: AuthUser | null) => void): () => void;
   signIn(email: string, password: string): Promise<void>;
+  signInWithGoogle(): Promise<void>;
   signUp(email: string, password: string): Promise<AuthUser>;
   signOut(): Promise<void>;
   resetPassword(email: string): Promise<void>;
