@@ -47,3 +47,10 @@ An automated axe scan (WCAG 2.x A and AA, serious and critical issues) runs in t
 
 ## Privacy page and consent
 The Privacy page describes what the forms collect and who sees it, from how the site actually works. It is not legal advice and does not claim compliance with any law. The church should add its own approved notice under Church settings and take professional advice (see SECURITY.md).
+
+## Added after the redesign brief
+- **Keyboard test:** an automated browser test now checks the skip link, visible focus on the first 14 Tab stops of the home page, the phone menu and a form, using only the keyboard. This is not a screen-reader test; a person using a real screen reader has still not tried the site.
+- **Backup check:** Church settings can compare a downloaded backup file with the data now in the app. It cannot restore data (posted finance entries can never be recreated from the app).
+- **Data protection review pack:** `docs/DATA_PROTECTION_REVIEW.md` describes the data held, who sees it and the open questions for a professional. It is not a legal review.
+- **Rosters:** leaders see how many people confirmed, declined or asked for a substitute, with a warning when action is needed; each person sees "My coming duties". Leaders are not sent a notification when someone declines, because the security rules only let leaders create notifications.
+- **Check-in desk:** larger rows and buttons for use on a phone or tablet, and a live "present" count.

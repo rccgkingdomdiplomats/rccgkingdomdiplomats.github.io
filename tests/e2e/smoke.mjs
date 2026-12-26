@@ -44,6 +44,34 @@ async function accessible(page, path, text) {
 }
 
 const visitor = await session(null);
+await step('keyboard only: skip link, visible focus, menu and forms', async () => {
+  await go(visitor, '/', 'Demo Church');
+  await visitor.keyboard.press('Tab');
+  const first = await visitor.evaluate(() => document.activeElement?.textContent?.trim());
+  if (first !== 'Skip to content') throw new Error(`first Tab stop is "${first}", expected the skip link`);
+  await visitor.keyboard.press('Enter');
+  if (!(await visitor.evaluate(() => document.activeElement?.id === 'main'))) throw new Error('skip link did not move focus to the main content');
+  // Every one of the next Tab stops must show a visible focus indicator.
+  await go(visitor, '/', 'Demo Church');
+  for (let i = 0; i < 14; i++) {
+    await visitor.keyboard.press('Tab');
+    const seen = await visitor.evaluate(() => { const el = document.activeElement; if (!el || el === document.body) return 'none'; const c = getComputedStyle(el); return (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || c.boxShadow !== 'none' ? 'ok' : `${el.tagName} ${el.textContent?.trim().slice(0, 30)}`; });
+    if (seen !== 'ok') throw new Error(`Tab stop ${i + 1} has no visible focus: ${seen}`);
+  }
+  // Phone menu works from the keyboard.
+  const phone = await session(null, { width: 390, height: 800 });
+  await go(phone, '/', 'Demo Church');
+  await phone.getByRole('button', { name: 'Menu' }).focus();
+  await phone.keyboard.press('Enter');
+  await phone.getByRole('link', { name: 'Ministries' }).first().waitFor();
+  // The visit form can be completed and submitted without a mouse.
+  await go(visitor, '/prayer', 'How can we pray with you?');
+  await visitor.locator('[name=request]').focus();
+  await visitor.keyboard.type('Keyboard test');
+  await visitor.keyboard.press('Tab');
+  await visitor.keyboard.press('Enter');
+  await visitor.getByText('We are praying with you').waitFor();
+});
 await step('accessibility scan of public pages', async () => {
   for (const [path, text] of [['/', 'Demo Church'], ['/about', 'To make heaven'], ['/visit', 'Visitor registration'], ['/events', 'Demo Convention'], ['/ministries', 'Media (demo)'], ['/contact', 'Contact us'], ['/login', 'Sign in'], ['/privacy', 'What is made public']]) await accessible(visitor, path, text);
 });

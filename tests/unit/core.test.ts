@@ -98,3 +98,17 @@ describe('form validation', () => {
     expect(check({ name: 'A', consent: true, link: 'javascript:alert(1)' })).toBe(false);
   });
 });
+
+import { compareBackup, validateBackup } from '@/utils/backup';
+describe('backup check', () => {
+  it('rejects files that are not backups or are damaged', () => {
+    expect(validateBackup(null)).toBeTruthy();
+    expect(validateBackup({ nope: 1 })).toBeTruthy();
+    expect(validateBackup({ data: { members: [{ name: 'no id' }] } })).toBeTruthy();
+    expect(validateBackup({ data: { members: [{ id: 'a' }] } })).toBeNull();
+  });
+  it('reports what is missing or newer than the file', () => {
+    const [row] = compareBackup({ data: { members: [{ id: 'a' }, { id: 'b' }] } }, { members: [{ id: 'b' }, { id: 'c' }, { id: 'd' }] });
+    expect(row).toEqual({ collection: 'members', inFile: 2, now: 3, missingNow: 1, newerThanFile: 2 });
+  });
+});

@@ -13,6 +13,7 @@ import { Badge, Button, Card, Empty, ErrorNote, Loading, PageHeader, Success, Ta
 import { Calendar } from '@/components/Calendar';
 import { daysUntilBirthday } from '@/utils/birthdays';
 import { download } from '@/utils/csv';
+import { compareBackup, validateBackup, type BackupComparison, type BackupFile } from '@/utils/backup';
 import { formatDate, today } from '@/utils/format';
 import type { Row } from '@/services/types';
 
@@ -193,29 +194,44 @@ const BACKUP_COLLECTIONS = ['members', 'visitors', 'followUps', 'branches', 'dep
   'sermons', 'attendance', 'announcements', 'birthdayPublications', 'mediaAssets', 'prayerRequests', 'pastoralCare', 'financialAccounts', 'financialTransactions', 'budgets', 'auditLogs'];
 
 /** Downloads everything this account is allowed to read as one JSON file. A manual copy for the free plan; see docs/BACKUP_AND_RECOVERY.md. */
+async function readEverything() {
+  const data: Record<string, Row[]> = {};
+  const skipped: string[] = [];
+  for (const col of BACKUP_COLLECTIONS) {
+    try {
+      const rows: Row[] = [];
+      let cursor: unknown;
+      do {
+        const page = await backend.list(col, { where: orgWhere, limit: 200, after: cursor });
+        rows.push(...page.rows);
+        cursor = page.rows.length === 200 ? page.cursor : undefined;
+      } while (cursor);
+      data[col] = rows;
+    } catch { skipped.push(col); }
+  }
+  return { data, skipped };
+}
+
 function BackupCard() {
   const session = useSession();
   const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false });
+  const [check, setCheck] = useState<{ rows?: BackupComparison[]; error?: string; busy?: boolean }>({});
   const run = async () => {
     setState({ busy: true });
-    const data: Record<string, unknown[]> = {};
-    const skipped: string[] = [];
-    for (const col of BACKUP_COLLECTIONS) {
-      try {
-        const rows: unknown[] = [];
-        let cursor: unknown;
-        do {
-          const page = await backend.list(col, { where: orgWhere, limit: 200, after: cursor });
-          rows.push(...page.rows);
-          cursor = page.rows.length === 200 ? page.cursor : undefined;
-        } while (cursor);
-        data[col] = rows;
-      } catch { skipped.push(col); }
-    }
+    const { data, skipped } = await readEverything();
     const file = { exportedAt: new Date().toISOString(), exportedBy: session.profile!.email, organizationId: env.orgId, skippedBecauseNotAllowedOrFailed: skipped, data };
     download(`church-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file, null, 2), 'application/json');
     await audit(session.profile!, 'backup.export', env.orgId);
     setState({ busy: false, note: `Downloaded ${Object.values(data).reduce((n, r) => n + r.length, 0)} records from ${Object.keys(data).length} lists.${skipped.length ? ` Not included (no access or unavailable): ${skipped.join(', ')}.` : ''}` });
+  };
+  const verify = async (f: File) => {
+    setCheck({ busy: true });
+    let parsed: unknown;
+    try { parsed = JSON.parse(await f.text()); } catch { return setCheck({ error: 'This file could not be read. Is it a backup file from this app?' }); }
+    const problem = validateBackup(parsed);
+    if (problem) return setCheck({ error: problem });
+    const { data } = await readEverything();
+    setCheck({ rows: compareBackup(parsed as BackupFile, data) });
   };
   return (
     <Card className="mt-6">
@@ -223,6 +239,12 @@ function BackupCard() {
       <p className="mt-1 max-w-prose text-sm text-slate-600">Download a copy of the records your account can read. The free Firebase plan has no automatic backups, so do this monthly and before big changes. The file contains personal and financial data: keep it somewhere private. It does not include private messages or files.</p>
       <Button className="mt-3" disabled={state.busy} onClick={run}>{state.busy ? 'Preparing…' : 'Download backup'}</Button>
       {state.note && <Success>{state.note}</Success>}
+      <h3 className="mt-6 font-semibold">Check a backup file</h3>
+      <p className="max-w-prose text-sm text-slate-600">Compare a downloaded backup with what is in the app now. It shows what the file holds and what has been added or removed since. It does not change any data. This app cannot restore records automatically: posted finance entries can never be recreated from the app, so a restore means re-entering records by hand from the file, or asking a technical adviser.</p>
+      <label className="mt-2 block text-sm">Backup file <input type="file" accept="application/json,.json" onChange={(e) => e.target.files?.[0] && verify(e.target.files[0])} /></label>
+      {check.busy && <Loading />}
+      {check.error && <p role="alert" className="mt-2 text-sm font-semibold text-red-800">{check.error}</p>}
+      {check.rows && <Table head={['List', 'In the file', 'In the app now', 'In file, not in app', 'In app, not in file']} rows={check.rows.map((r) => ({ key: r.collection, cells: [r.collection, r.inFile, r.now, r.missingNow, r.newerThanFile] }))} />}
     </Card>
   );
 }

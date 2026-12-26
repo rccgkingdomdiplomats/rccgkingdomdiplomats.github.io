@@ -221,6 +221,11 @@ function Rosters({ dept, lead, where, members }: Ctx) {
     <>
       {lead && <Button className="mb-3" onClick={() => setAdding(true)}>New roster</Button>}
       <ErrorNote error={q.error ?? publish.error ?? respond.error} />
+      {(() => {
+        const mine = q.rows.filter((r) => r.published && r.date >= today() && r.entries.some((e: any) => e.userId === me.id));
+        return mine.length ? <Card className="mb-4 border-(--primary)"><h3 className="display text-xl">My coming duties</h3>
+          <ul className="mt-1 text-sm">{mine.map((r) => <li key={r.id}>{formatDate(r.date)}: {r.entries.filter((e: any) => e.userId === me.id).map((e: any) => e.duty).join(', ')} ({r.serviceName})</li>)}</ul></Card> : null;
+      })()}
       {q.rows.length === 0 ? <Empty>No rosters.</Empty> : [...q.rows].sort((a, b) => b.date.localeCompare(a.date)).map((r) => (
         <Card key={r.id} className="mb-3">
           <h3 className="font-semibold">{formatDate(r.date)} · {r.serviceName} {lead && <Badge>{r.published ? 'published' : 'draft'}</Badge>}</h3>
@@ -233,6 +238,14 @@ function Rosters({ dept, lead, where, members }: Ctx) {
                 <Button variant="ghost" onClick={() => respond.mutate({ r, status: 'substitute_requested' })}>Ask for substitute</Button>
               </>}</li>;
           })}</ul>
+          {lead && r.published && (() => {
+            const answers = responses.rows.filter((x) => x.rosterId === r.id);
+            const count = (s: string) => answers.filter((x) => x.status === s).length;
+            const waiting = r.entries.length - answers.length;
+            const issues = count('declined') + count('substitute_requested');
+            return <p className={`mb-2 text-sm ${issues ? 'font-semibold text-red-800' : 'text-slate-700'}`} role="status">
+              {count('confirmed')} confirmed, {count('declined')} declined, {count('substitute_requested')} asked for a substitute, {Math.max(0, waiting)} not yet answered.{issues ? ' Needs your attention.' : ''}</p>;
+          })()}
           {lead && <Button variant="secondary" onClick={() => publish.mutate(r)}>{r.published ? 'Unpublish' : 'Publish'}</Button>}
         </Card>
       ))}
