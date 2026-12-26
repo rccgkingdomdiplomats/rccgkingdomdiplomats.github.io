@@ -188,10 +188,15 @@ export function Home() {
         <Rows q={{ ...services, rows: weekly }} empty="Service times will be published soon.">{ServiceCard}</Rows>
       </Band>
 
-      {(church.vision || church.mission) && (
+      {(church.vision || church.mission) ? (
         <section className="ink"><div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-2">
           {church.vision && <div><h2 className="display text-2xl text-(--gold)">Vision</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.vision}</p></div>}
           {church.mission && <div><h2 className="display text-2xl text-(--gold)">Mission</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.mission}</p></div>}
+        </div></section>
+      ) : church.missionVision && (
+        <section className="ink"><div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 lg:grid-cols-[14rem_1fr]">
+          <h2 className="display text-3xl text-(--gold)">Mission and vision</h2>
+          <ol className="max-w-3xl list-decimal space-y-3 pl-6 text-lg text-white marker:text-(--gold)">{church.missionVision.split('\n').filter(Boolean).map((l: string) => <li key={l}>{l}</li>)}</ol>
         </div></section>
       )}
 
@@ -248,7 +253,7 @@ export function Home() {
 export function About() {
   const c = useChurch();
   useSeo(`About ${c.name}`, c.about || undefined);
-  const parts: [string, string][] = ([['Who we are', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Core values', c.coreValues], ['What we believe', c.beliefs], ['Our story', c.history], ['Leadership', c.leadership]] as [string, string][]).filter(([, t]) => t);
+  const parts: [string, string][] = ([['Who we are', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Mission and vision', c.vision || c.mission ? '' : c.missionVision], ['Core values', c.coreValues], ['What we believe', c.beliefs], ['Our story', c.history], ['Leadership', c.leadership]] as [string, string][]).filter(([, t]) => t);
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
       <h1 className="display text-4xl sm:text-5xl">About {c.name}</h1>
@@ -259,7 +264,7 @@ export function About() {
           <div className="ledger">{parts.map(([h, t]) => (
             <section key={h} className="grid gap-2 py-8 md:grid-cols-[10rem_1fr] md:gap-8">
               <h2 className="display text-2xl text-(--primary)">{h}</h2>
-              <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-slate-700">{t}</p>
+              {h === 'Mission and vision' ? <ol className="max-w-prose list-decimal space-y-2 pl-6 text-lg leading-relaxed text-slate-700">{t.split('\n').filter(Boolean).map((l) => <li key={l}>{l}</li>)}</ol> : <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-slate-700">{t}</p>}
             </section>))}
           </div>
           <aside className="card h-fit">

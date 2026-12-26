@@ -14,7 +14,7 @@ const db: Record<string, Record<string, any>> = {
     newbie: { ...b, displayName: 'Demo Applicant', email: 'new@example.test', role: 'visitor', status: 'pending' },
   },
   organizations: { [org]: { organizationId: org, name: 'Demo Church' } },
-  publicSite: { [org]: { organizationId: org, name: 'Demo Church', vision: 'Demonstration vision.' } },
+  publicSite: { [org]: { organizationId: org, name: 'Demo Church' } },
   branches: { main: { organizationId: org, name: 'Main Branch', public: true, address: 'Demo address' } },
   members: {
     m1: { ...b, fullName: 'Demo Owner', memberNumber: 'KD-000001', status: 'active', category: 'member', userId: 'owner', dob: '1990-12-20', publishBirthday: true },

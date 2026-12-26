@@ -45,10 +45,10 @@ async function accessible(page, path, text) {
 
 const visitor = await session(null);
 await step('accessibility scan of public pages', async () => {
-  for (const [path, text] of [['/', 'Demo Church'], ['/about', 'Demonstration vision'], ['/visit', 'Visitor registration'], ['/events', 'Demo Convention'], ['/ministries', 'Media (demo)'], ['/contact', 'Contact us'], ['/login', 'Sign in'], ['/privacy', 'What is made public']]) await accessible(visitor, path, text);
+  for (const [path, text] of [['/', 'Demo Church'], ['/about', 'To make heaven'], ['/visit', 'Visitor registration'], ['/events', 'Demo Convention'], ['/ministries', 'Media (demo)'], ['/contact', 'Contact us'], ['/login', 'Sign in'], ['/privacy', 'What is made public']]) await accessible(visitor, path, text);
 });
 await step('public pages render', async () => {
-  for (const [path, text] of [['/', 'Demo Church'], ['/about', 'Demonstration vision'], ['/services', 'Sunday Service'], ['/events', 'Demo Convention'], ['/announcements', 'Demo announcement'], ['/ministries', 'Media (demo)'], ['/branches', 'Main Branch'], ['/messages', 'No messages'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/contact', 'Contact us'], ['/login', 'Sign in']]) await go(visitor, path, text);
+  for (const [path, text] of [['/', 'Demo Church'], ['/about', 'To make heaven'], ['/services', 'Sunday Service'], ['/events', 'Demo Convention'], ['/announcements', 'Demo announcement'], ['/ministries', 'Media (demo)'], ['/branches', 'Main Branch'], ['/messages', 'No messages'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/contact', 'Contact us'], ['/login', 'Sign in']]) await go(visitor, path, text);
 });
 await step('visitor registration', async () => {
   await go(visitor, '/visit', 'Visitor registration');

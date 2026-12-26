@@ -78,5 +78,7 @@ export function useChurch(): ChurchSettings {
   // The church name no longer includes "Zonal HQ"; fix any name saved before that change.
   merged.name = merged.name.replace(/\s*Zonal HQ/i, '');
   merged.fullName = merged.fullName.replace(/\s*Zonal HQ/i, '');
+  if (merged.name === 'RCCG Kingdom Diplomats') merged.name = merged.fullName;
+  if (!merged.missionVision?.trim()) merged.missionVision = churchDefaults.missionVision;
   return merged;
 }

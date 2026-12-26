@@ -117,6 +117,7 @@ const SETTINGS: Field[] = [
   { name: 'history', label: 'Church history (only if officially approved)', type: 'textarea' },
   { name: 'coreValues', label: 'Core values (only if officially supplied)', type: 'textarea' },
   { name: 'beliefs', label: 'What we believe (only if officially supplied)', type: 'textarea' },
+  { name: 'missionVision', label: 'Mission and vision', type: 'textarea', help: 'One point per line. Pre-filled with the official RCCG mission and vision. Leave the separate Vision and Mission boxes empty to use this.' },
   { name: 'privacyNotice', label: 'Privacy notice (approved wording)', type: 'textarea', help: 'Shown on the Privacy page under the plain description of what this site collects.' },
   { name: 'whatToExpect', label: 'What to expect on a first visit', type: 'textarea', help: 'Shown on the Plan a visit page. Leave empty to hide it.' },
   { name: 'logoUrl', label: 'Logo', type: 'image' }, { name: 'parentLogoUrl', label: 'Parent church (RCCG) logo', type: 'image' }, { name: 'heroImageUrl', label: 'Homepage banner', type: 'image' },
