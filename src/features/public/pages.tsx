@@ -66,7 +66,7 @@ const EventCard = (e: Row) => (
       {e.posterUrl && <img src={e.posterUrl} alt="" loading="lazy" className="hidden size-20 shrink-0 rounded-xl object-cover sm:block" />}
       <div className="min-w-0">
         <h3 className="text-lg font-semibold group-hover:underline">{e.title}</h3>
-        <p className="text-sm text-slate-600">{[e.startTime, e.venue].filter(Boolean).join(' at ')}</p>
+        <p className="text-sm text-slate-600">{[[e.startTime, e.endTime].filter(Boolean).join(' to '), e.venue].filter(Boolean).join(' at ')}</p>
         {e.description && <p className="mt-1 line-clamp-2 max-w-prose text-sm text-slate-600">{e.description}</p>}
         {e.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
       </div>
@@ -198,7 +198,7 @@ export function Home() {
       {ministries.rows.length > 0 && (
         <Band title="Our ministries" to="/ministries" tone="paper">
           <div className="grid gap-4 sm:grid-cols-2">{ministries.rows.slice(0, 6).map((d) => (
-            <Link key={d.id} to="/ministries" className="card block hover:border-(--primary)">
+            <Link key={d.id} to={`/ministries/${d.id}`} className="card block hover:border-(--primary)">
               <h3 className="display text-xl">{d.name}</h3>
               {d.description && <p className="mt-1 line-clamp-2 text-sm text-slate-600">{d.description}</p>}
               {d.meetingSchedule && <p className="mt-2 text-sm font-semibold text-(--accent)">{d.meetingSchedule}</p>}
@@ -248,7 +248,7 @@ export function Home() {
 export function About() {
   const c = useChurch();
   useSeo(`About ${c.name}`, c.about || undefined);
-  const parts: [string, string][] = ([['Who we are', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Leadership', c.leadership]] as [string, string][]).filter(([, t]) => t);
+  const parts: [string, string][] = ([['Who we are', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Core values', c.coreValues], ['What we believe', c.beliefs], ['Our story', c.history], ['Leadership', c.leadership]] as [string, string][]).filter(([, t]) => t);
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
       <h1 className="display text-4xl sm:text-5xl">About {c.name}</h1>
@@ -304,12 +304,35 @@ export function Ministries() {
     <Page title="Ministries and departments" intro="Every ministry is a way to belong and to serve. Find one that fits you.">
       {q.rows.length > 6 && <div className="mb-6 max-w-sm"><label htmlFor="ms" className="mb-1 block text-sm font-medium">Search ministries</label><input id="ms" className="input" value={term} onChange={(e) => setTerm(e.target.value)} /></div>}
       <Listing q={{ ...q, rows }} empty="Ministries will be listed soon.">{(d) => (
-        <Card key={d.id}>
-          <h2 className="display text-2xl">{d.name}</h2>
-          {d.description && <p className="mt-2 text-slate-600">{d.description}</p>}
-          {d.meetingSchedule && <p className="mt-3 text-sm font-semibold text-(--accent)">{d.meetingSchedule}</p>}
-          <Link className="mt-4 inline-block text-sm font-semibold text-(--primary) underline underline-offset-4" to="/contact">Ask how to join</Link>
-        </Card>)}</Listing>
+        <Link key={d.id} to={`/ministries/${d.id}`} className="card block overflow-hidden !p-0 hover:border-(--primary)">
+          {d.imageUrl && <img src={d.imageUrl} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />}
+          <div className="p-5">
+            <h2 className="display text-2xl">{d.name}</h2>
+            {d.description && <p className="mt-2 line-clamp-3 text-slate-600">{d.description}</p>}
+            {d.meetingSchedule && <p className="mt-3 text-sm font-semibold text-(--accent)">{d.meetingSchedule}</p>}
+            <span className="mt-3 inline-block text-sm font-semibold text-(--primary) underline underline-offset-4">Learn more</span>
+          </div>
+        </Link>)}</Listing>
+    </Page>
+  );
+}
+
+export function MinistryDetail() {
+  const { id } = useParams();
+  const { data: d, isLoading, error } = useDoc('departments', id);
+  if (isLoading) return <Loading />;
+  if (!d || !d.public) return <Page title="Ministry not found"><ErrorNote error={error} /><Link to="/ministries">Back to ministries</Link></Page>;
+  return (
+    <Page title={d.name} intro={d.description}>
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        {d.imageUrl && <img src={d.imageUrl} alt="" className="max-h-96 w-full rounded-2xl object-cover lg:col-span-2" />}
+        <div className="ledger">
+          {d.meetingSchedule && <div className="py-4"><h2 className="font-semibold">When we meet</h2><p className="text-slate-700">{d.meetingSchedule}</p></div>}
+          {d.leaderName && <div className="py-4"><h2 className="font-semibold">Led by</h2><p className="text-slate-700">{d.leaderName}</p></div>}
+          <div className="py-4"><h2 className="font-semibold">How to join</h2><p className="whitespace-pre-line text-slate-700">{d.howToJoin || 'Contact the church office and we will connect you with this ministry.'}</p></div>
+        </div>
+        <Card className="h-fit"><Link className="btn btn-primary w-full" to="/contact">Contact us about this ministry</Link><Link className="btn btn-secondary mt-2 w-full" to="/ministries">All ministries</Link></Card>
+      </div>
     </Page>
   );
 }
@@ -405,6 +428,7 @@ export function Sermons() {
           {s.thumbnailUrl && <img src={s.thumbnailUrl} alt="" loading="lazy" className="mb-3 aspect-video w-full rounded-lg object-cover" />}
           <p className="text-sm font-semibold text-(--accent)">{formatDate(s.date)}</p>
           <h2 className="display text-xl">{s.title}</h2>
+          {s.category && <p className="text-xs font-semibold text-(--primary)">{s.category}</p>}
           <p className="text-sm text-slate-600">{[s.speaker, s.scripture].filter(Boolean).join('  ·  ')}</p>
           {s.description && <p className="mt-2 text-sm">{s.description}</p>}
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -525,6 +549,7 @@ export function Visit() {
   return (
     <Page title="Plan a visit" intro="We would love to welcome you. Tell us a little about yourself.">
       <div className="grid gap-6 lg:grid-cols-2">
+        {church.whatToExpect && <Card className="lg:col-span-2"><h2 className="display text-2xl">What to expect</h2><p className="mt-2 max-w-prose whitespace-pre-line text-slate-700">{church.whatToExpect}</p></Card>}
         <Card className="lg:col-span-2">
           <h2 className="display text-2xl">Find us</h2>
           <p className="mt-1 text-slate-700">{church.address || 'Our address will be published soon.'}</p>

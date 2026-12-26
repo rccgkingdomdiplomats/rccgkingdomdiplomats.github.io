@@ -62,6 +62,12 @@ await step('prayer request page and password toggle', async () => {
   await visitor.getByRole('button', { name: 'Show' }).click();
   if ((await pw.getAttribute('type')) !== 'text') throw new Error('Show did not reveal the password');
 });
+await step('ministry directory and detail page', async () => {
+  await go(visitor, '/ministries', 'Ministries and departments');
+  await visitor.getByRole('link', { name: /Media \(demo\)/ }).click();
+  await visitor.getByText('How to join').waitFor();
+  await visitor.getByText('Contact the church office').waitFor();
+});
 await step('contact message', async () => {
   await go(visitor, '/contact', 'Send us a message');
   const form = visitor.locator('form').first();

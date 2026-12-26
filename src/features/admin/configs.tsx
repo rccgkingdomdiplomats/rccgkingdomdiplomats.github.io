@@ -101,7 +101,7 @@ export function useConfigs() {
     events: {
       collection: 'events', title: 'Events', singular: 'event',
       fields: [
-        { name: 'title', label: 'Title', required: true, max: 150 }, { name: 'eventType', label: 'Type', type: 'select', options: ['programme', 'convention', 'retreat', 'vigil', 'conference', 'other'] },
+        { name: 'title', label: 'Title', required: true, max: 150 }, { name: 'eventType', label: 'Type', type: 'select', options: ['programme', 'convention', 'retreat', 'vigil', 'conference', 'other'] }, { name: 'endTime', label: 'End time', type: 'time' },
         { name: 'date', label: 'Start date', type: 'date', required: true }, { name: 'endDate', label: 'End date', type: 'date' },
         { name: 'startTime', label: 'Start time', type: 'time' }, { name: 'venue', label: 'Venue' },
         { name: 'description', label: 'Description', type: 'textarea' }, { name: 'posterUrl', label: 'Public poster', type: 'image' },
@@ -132,7 +132,7 @@ export function useConfigs() {
       collection: 'sermons', title: 'Sermons and messages', singular: 'message',
       fields: [
         { name: 'title', label: 'Title', required: true }, { name: 'speaker', label: 'Speaker' }, { name: 'date', label: 'Date', type: 'date', required: true },
-        { name: 'scripture', label: 'Scripture' }, { name: 'mediaUrl', label: 'Video or audio link', type: 'url' }, { name: 'thumbnailUrl', label: 'Thumbnail', type: 'image' }, publish,
+        { name: 'scripture', label: 'Scripture' }, { name: 'description', label: 'Short description', type: 'textarea' }, { name: 'category', label: 'Series or category' }, { name: 'mediaUrl', label: 'Video or audio link', type: 'url' }, { name: 'thumbnailUrl', label: 'Thumbnail', type: 'image' }, publish,
       ],
       columns: ['title', 'speaker', 'date', 'published'], create: 'communications.publish', edit: 'communications.publish', remove: 'communications.publish',
     },
@@ -140,7 +140,9 @@ export function useConfigs() {
       collection: 'departments', title: 'Departments', singular: 'department',
       fields: [
         { name: 'name', label: 'Name', required: true }, { name: 'description', label: 'Description', type: 'textarea' },
-        { name: 'meetingSchedule', label: 'Meeting schedule' }, { name: 'public', label: 'List on the public website', type: 'checkbox' },
+        { name: 'meetingSchedule', label: 'Meeting schedule' }, { name: 'leaderName', label: 'Leader (shown publicly, only if approved)' },
+        { name: 'howToJoin', label: 'How to join', type: 'textarea' }, { name: 'imageUrl', label: 'Public photo', type: 'image' },
+        { name: 'public', label: 'List on the public website', type: 'checkbox' },
         { name: 'status', label: 'Status', type: 'select', options: ['active', 'archived'], default: 'active' },
       ],
       columns: ['name', 'meetingSchedule', 'public', 'status'], create: 'departments.manage', edit: 'departments.manage',
