@@ -127,7 +127,7 @@ function News({ dept, lead, where }: Ctx) {
       <ErrorNote error={q.error ?? remove.error} />
       {q.rows.length === 0 ? <Empty>No department announcements.</Empty> : q.rows.map((a) => (
         <Card key={a.id} className="mb-3"><h3 className="font-semibold">{a.title}</h3><p className="whitespace-pre-line text-sm">{a.body}</p>
-          <p className="text-xs text-slate-500">{formatDate(a.publishDate)}</p>{lead && <Button variant="ghost" onClick={() => remove.mutate(a.id)}>Delete</Button>}</Card>))}
+          <p className="text-xs text-slate-600">{formatDate(a.publishDate)}</p>{lead && <Button variant="ghost" onClick={() => remove.mutate(a.id)}>Delete</Button>}</Card>))}
     </>
   );
 }
@@ -149,11 +149,11 @@ function Discussions({ dept, lead, where }: Ctx) {
       {[...threads.rows].sort(byTime).reverse().map((t) => (
         <Card key={t.id} className="mb-3">
           <h3 className="font-semibold">{t.title}</h3><p className="whitespace-pre-line text-sm">{t.body}</p>
-          <p className="text-xs text-slate-500">{t.authorName} · {formatDateTime(t.createdAt)}</p>
+          <p className="text-xs text-slate-600">{t.authorName} · {formatDateTime(t.createdAt)}</p>
           {canRemove(t) && <Button variant="ghost" onClick={() => confirm('Delete this discussion?') && remove.mutate({ col: 'threads', id: t.id })}>Delete</Button>}
           <div className="ml-3 mt-2 border-l-2 border-slate-100 pl-3">
             {posts.rows.filter((p) => p.threadId === t.id).sort(byTime).map((p) => (
-              <div key={p.id} className="mb-2 text-sm"><b>{p.authorName}</b> <span className="text-xs text-slate-500">{formatDateTime(p.createdAt)}</span><p>{p.body}</p>
+              <div key={p.id} className="mb-2 text-sm"><b>{p.authorName}</b> <span className="text-xs text-slate-600">{formatDateTime(p.createdAt)}</span><p>{p.body}</p>
                 {canRemove(p) && <button type="button" className="text-xs text-red-700" onClick={() => remove.mutate({ col: 'posts', id: p.id })}>Remove</button>}</div>))}
             <form className="flex gap-2" onSubmit={(e) => {
               e.preventDefault();

@@ -33,7 +33,20 @@ const step = async (name, fn) => {
   catch (e) { problems.push(`${name}: ${e.message.split('\n')[0]}`); console.log('  FAIL', name); }
 };
 
+const axeSource = (await import('node:fs')).readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8');
+/** Fails on serious or critical WCAG A/AA problems that an automated scan can see. */
+async function accessible(page, path, text) {
+  await go(page, path, text);
+  await page.evaluate(axeSource);
+  const found = await page.evaluate(() => axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }));
+  const bad = found.violations.filter((v) => ['serious', 'critical'].includes(v.impact));
+  if (bad.length) throw new Error(`${path}: ${bad.map((v) => `${v.id} (${v.nodes.length}) ${v.nodes[0].target.join(' ')}`).join('; ')}`);
+}
+
 const visitor = await session(null);
+await step('accessibility scan of public pages', async () => {
+  for (const [path, text] of [['/', 'Demo Church'], ['/about', 'Demonstration vision'], ['/visit', 'Visitor registration'], ['/events', 'Demo Convention'], ['/ministries', 'Media (demo)'], ['/contact', 'Contact us'], ['/login', 'Sign in'], ['/privacy', 'What is made public']]) await accessible(visitor, path, text);
+});
 await step('public pages render', async () => {
   for (const [path, text] of [['/', 'Demo Church'], ['/about', 'Demonstration vision'], ['/services', 'Sunday Service'], ['/events', 'Demo Convention'], ['/announcements', 'Demo announcement'], ['/ministries', 'Media (demo)'], ['/branches', 'Main Branch'], ['/messages', 'No messages'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/contact', 'Contact us'], ['/login', 'Sign in']]) await go(visitor, path, text);
 });
@@ -88,6 +101,7 @@ await step('portal requires sign-in', async () => { await go(visitor, '/portal/m
 await step('pending account is held back', async () => { await go(await session('newbie'), '/portal', 'Awaiting approval'); });
 
 const owner = await session('owner');
+await step('accessibility scan of the portal', async () => { for (const path of ['/portal', '/portal/members', '/portal/finance']) await accessible(owner, path); });
 await step('every admin page renders for the owner', async () => {
   for (const p of ['', 'profile', 'tasks', 'followups', 'departments', 'departments/d1', 'messages', 'notifications', 'checkin', 'members', 'visitors', 'accounts', 'birthdays', 'corrections', 'pastoral', 'prayers', 'services', 'programme', 'events', 'registrations', 'attendance', 'manage-departments', 'meetings', 'all-tasks', 'announcements', 'sermons', 'media', 'settings', 'setup', 'finance', 'branches', 'roles', 'reports', 'audit']) {
     await go(owner, `/portal/${p}`);

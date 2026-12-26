@@ -120,7 +120,7 @@ function Record() {
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
               {people.slice(0, 200).map((p) => (
                 <li key={p.id} className="flex items-center justify-between gap-3 p-3">
-                  <span>{p.fullName} <span className="text-xs text-slate-500">{p.memberNumber ?? p.phone}</span></span>
+                  <span>{p.fullName} <span className="text-xs text-slate-600">{p.memberNumber ?? p.phone}</span></span>
                   {present.has(p.id)
                     ? <span className="flex items-center gap-2 text-sm font-medium text-emerald-700">Present
                         {session.can('attendance.edit') && <Button variant="ghost" onClick={() => unmark.mutate(p)}>Undo</Button>}</span>

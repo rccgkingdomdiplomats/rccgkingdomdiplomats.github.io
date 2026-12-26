@@ -162,10 +162,10 @@ export function Home() {
       </section>
       <div className="relative z-10 mx-auto -mt-12 max-w-6xl px-4">
         <dl className="glass grid gap-px overflow-hidden rounded-2xl text-sm sm:grid-cols-3 sm:divide-x sm:divide-(--line)">
-          <div className="p-5"><dt className="text-slate-500">Next gathering</dt>
+          <div className="p-5"><dt className="text-slate-600">Next gathering</dt>
             <dd className="mt-0.5 font-semibold">{next ? `${WEEKDAYS[weekdayOf(next.on!)]} ${formatDate(next.on!).slice(0, 5)}, ${next.s.startTime || ''} ${next.s.name}` : 'Service times coming soon'}</dd></div>
-          <div className="p-5"><dt className="text-slate-500">Where</dt><dd className="mt-0.5 font-semibold">{next?.s.venue || church.address || 'Address coming soon'}</dd></div>
-          <div className="p-5"><dt className="text-slate-500">Questions</dt><dd className="mt-0.5 font-semibold">{church.phone || church.email || <Link to="/contact">Contact us</Link>}</dd></div>
+          <div className="p-5"><dt className="text-slate-600">Where</dt><dd className="mt-0.5 font-semibold">{next?.s.venue || church.address || 'Address coming soon'}</dd></div>
+          <div className="p-5"><dt className="text-slate-600">Questions</dt><dd className="mt-0.5 font-semibold">{church.phone || church.email || <Link to="/contact">Contact us</Link>}</dd></div>
         </dl>
       </div>
 
@@ -357,14 +357,17 @@ export function Events({ initial = 'list' }: { initial?: 'list' | 'calendar' }) 
   const q = useUpcomingEvents();
   const all = usePublished('events');
   const [view, setView] = useState<'list' | 'calendar'>(initial);
+  const [kind, setKind] = useState('');
   const now = today();
+  const kinds = [...new Set(all.rows.map((e) => e.eventType).filter(Boolean))] as string[];
   const past = all.rows.filter((e) => (e.endDate || e.date) < now).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   return (
     <Page title={initial === 'calendar' ? 'Church calendar' : 'Events and programmes'}>
       <Button variant="secondary" className="mb-4" onClick={() => setView(view === 'list' ? 'calendar' : 'list')}>{view === 'list' ? 'Calendar view' : 'List view'}</Button>
       {view === 'list' ? (
         <>
-          <Listing q={q} empty="No upcoming events yet.">{EventCard}</Listing>
+          {kinds.length > 1 && <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Event type">{['', ...kinds].map((k) => <button key={k || 'all'} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`rounded-full border px-3 py-1 text-sm ${kind === k ? 'border-(--primary) bg-(--primary) text-white' : 'border-(--line) bg-white'}`}>{k || 'All'}</button>)}</div>}
+          <Listing q={{ ...q, rows: q.rows.filter((e) => !kind || e.eventType === kind) }} empty="No upcoming events yet.">{EventCard}</Listing>
           {past.length > 0 && <div className="mt-12 opacity-80"><h2 className="display mb-2 text-2xl">Past events</h2><div className="ledger">{past.map(EventCard)}</div></div>}
         </>
       ) : <Calendar items={all.rows.map((e) => ({ date: e.date, label: e.title, to: `/events/${e.id}` }))} />}
@@ -543,7 +546,7 @@ export function Visit() {
     { name: 'serviceAttended', label: 'Service attended', max: 100 },
     { name: 'firstTime', label: 'This is my first visit', type: 'checkbox', default: true },
     { name: 'contactMethod', label: 'How should we contact you?', type: 'select', options: ['phone', 'whatsapp', 'email', 'none'] },
-    { name: 'consent', label: 'I agree that the church may keep these details and contact me.', type: 'checkbox', required: true },
+    { name: 'consent', label: 'I agree that the church may keep these details and contact me. My details are sent to the church team and its backup administrator.', type: 'checkbox', required: true },
   ];
   const ready = branches.rows.length > 0;
   return (
@@ -577,6 +580,27 @@ export function Visit() {
           <h2 className="mb-1 font-bold">Prayer request (optional)</h2>
           <PrayerForm />
         </Card>
+      </div>
+    </Page>
+  );
+}
+
+export function Privacy() {
+  const c = useChurch();
+  return (
+    <Page title="Privacy" intro="What this website collects and who sees it.">
+      <div className="max-w-prose space-y-6 text-slate-700">
+        <section><h2 className="display text-2xl text-(--ink)">Forms on this website</h2>
+          <ul className="mt-2 list-disc space-y-2 pl-5">
+            <li><b>Plan a visit and Contact us</b> are emailed to the church team and a backup administrator. Plan a visit details are also saved in the church's private records so follow-up can be organised.</li>
+            <li><b>Prayer requests</b> are saved privately. Only authorised pastoral team members can read them. They are never shown on this website.</li>
+            <li><b>Event registrations</b> are saved in the church's private records and can be read by authorised event administrators.</li>
+            <li><b>Member accounts</b> need an administrator's approval before anything private can be seen.</li>
+          </ul></section>
+        <section><h2 className="display text-2xl text-(--ink)">What is made public</h2>
+          <p className="mt-2">Only content that administrators have published: services, events, announcements, messages, photographs, and birthdays of people who agreed to share them.</p></section>
+        {c.privacyNotice && <section><h2 className="display text-2xl text-(--ink)">Notice from the church</h2><p className="mt-2 whitespace-pre-line">{c.privacyNotice}</p></section>}
+        <p>Questions or requests to correct your information: <Link className="font-semibold text-(--primary) underline" to="/contact">contact the church</Link>.</p>
       </div>
     </Page>
   );

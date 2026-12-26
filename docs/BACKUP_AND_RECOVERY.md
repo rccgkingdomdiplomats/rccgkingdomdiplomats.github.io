@@ -9,8 +9,9 @@
 The free Spark plan has **no automatic Firestore backup and no point-in-time recovery**. Scheduled backups and managed export need the Blaze plan (and a Cloud Storage bucket), which this project does not use. So the free options are manual:
 
 1. **Spreadsheet exports.** Members, Visitors, Event registrations, Attendance, Audit log and every finance report have an *Export CSV* button. Do this regularly (monthly at least, and before any big change) and keep the files somewhere private and access-controlled, because they contain personal data. This is a convenient copy for reading and rebuilding, **not** a complete tested backup: it does not capture everything (for example conversations, notifications, rosters or relationships between records).
-2. **Source code:** already safe in GitHub. Restore by cloning it.
-3. **Firestore deploys:** `firestore.rules` and `firestore.indexes.json` are in the repository; redeploy with the command in the Setup guide.
+2. **Portal backup download.** Portal → Church settings → **Download backup** saves one JSON file with every record your account can read (members, visitors, attendance, events, finance, audit log and more). Private messages are not included. It is a manual copy, so a restore means re-entering or re-importing data; it has not been tested as a restore. Keep the file private.
+3. **Source code:** already safe in GitHub. Restore by cloning it.
+4. **Firestore deploys:** `firestore.rules` and `firestore.indexes.json` are in the repository; redeploy with the command in the Setup guide.
 
 If the church needs a real backup and recovery plan, the practical step is to upgrade deliberately to Blaze with a spending budget alert and enable scheduled Firestore exports. Ask a technical adviser, and test a restore before relying on it.
 

@@ -148,7 +148,7 @@ function Transactions({ accounts }: { accounts: LedgerAccount[] }) {
         {approver && t.createdBy !== me.id && (t.amountMinor <= threshold || session.can('finance.approve_high'))
           ? run(t, 'approve', 'Approve and post') : null}
         {approver && run(t, 'reject', 'Reject')}
-        {approver && t.createdBy === me.id && <span className="text-xs text-slate-500">Someone else must approve</span>}
+        {approver && t.createdBy === me.id && <span className="text-xs text-slate-600">Someone else must approve</span>}
         {t.status === 'posted' && !t.reversalOf && session.can('finance.create') && !q.rows.some((x) => x.id === `${t.id}_rev`) && run(t, 'reverse', 'Reverse')}
         {t.status === 'posted' && <Button variant="ghost" onClick={() => setReceipt(t)}>Receipt</Button>}
       </div>
@@ -181,7 +181,7 @@ function Transactions({ accounts }: { accounts: LedgerAccount[] }) {
           <div className="print-area">
             <dl className="grid grid-cols-2 gap-1 text-sm">
               {[['Number', receipt.reference || receipt.id], ['Date', formatDate(receipt.date)], ['Received from / paid to', receipt.contributor || '—'], ['For', receipt.description], ['Amount', formatMoney(receipt.amountMinor)], ['Category', `${name(receipt.debitAccountId)} / ${name(receipt.creditAccountId)}`]]
-                .map(([k, v]) => <div key={k} className="contents"><dt className="text-slate-500">{k}</dt><dd>{v}</dd></div>)}
+                .map(([k, v]) => <div key={k} className="contents"><dt className="text-slate-600">{k}</dt><dd>{v}</dd></div>)}
             </dl>
           </div>
           <Button className="mt-4" onClick={() => window.print()}>Print</Button>

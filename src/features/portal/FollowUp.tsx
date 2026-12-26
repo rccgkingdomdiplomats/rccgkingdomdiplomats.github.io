@@ -50,7 +50,7 @@ function History({ visitor }: { visitor: Row }) {
       ]} />
       {session.can('members.create') && visitor.status !== 'converted_to_member' && <Button variant="secondary" className="mt-3" onClick={() => convert.mutate(undefined)}>Convert to member</Button>}
       <ErrorNote error={q.error ?? convert.error} />
-      <ul className="mt-4 text-sm">{rows.map((r) => <li key={r.id} className="border-t border-slate-100 py-2"><Badge>{r.status}</Badge> {r.note}<p className="text-xs text-slate-500">{r.byName} · {formatDateTime(r.at)}</p></li>)}</ul>
+      <ul className="mt-4 text-sm">{rows.map((r) => <li key={r.id} className="border-t border-slate-100 py-2"><Badge>{r.status}</Badge> {r.note}<p className="text-xs text-slate-600">{r.byName} · {formatDateTime(r.at)}</p></li>)}</ul>
     </>
   );
 }

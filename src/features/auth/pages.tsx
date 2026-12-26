@@ -17,7 +17,7 @@ function GoogleButton() {
   const [error, setError] = useState<unknown>(null);
   return (
     <div className="mt-4">
-      <p className="mb-2 text-center text-xs text-slate-500">or</p>
+      <p className="mb-2 text-center text-xs text-slate-600">or</p>
       <Button variant="secondary" className="w-full" onClick={() => { setError(null); backend.signInWithGoogle().catch((e) => { if (e?.code !== 'auth/popup-closed-by-user') setError(e); }); }}>
         Continue with Google
       </Button>
@@ -74,7 +74,7 @@ export function Register() {
   return (
     <Box title="Member account">
       <p className="mb-4 text-sm text-slate-600">An administrator reviews every application before access is given.</p>
-      {!user && <><GoogleButton /><p className="my-3 text-center text-xs text-slate-500">or fill in the form</p></>}
+      {!user && <><GoogleButton /><p className="my-3 text-center text-xs text-slate-600">or fill in the form</p></>}
       <Form key={branches.rows.length} fields={fields} submitLabel="Apply" onSubmit={async (v) => {
         const account = user ?? await backend.signUp(v.email, v.password);
         await backend.set('users', account.uid, {

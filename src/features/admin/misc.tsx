@@ -12,6 +12,7 @@ import { useBranches } from '@/components/Resource';
 import { Badge, Button, Card, Empty, ErrorNote, Loading, PageHeader, Success, Table, Tabs } from '@/components/ui';
 import { Calendar } from '@/components/Calendar';
 import { daysUntilBirthday } from '@/utils/birthdays';
+import { download } from '@/utils/csv';
 import { formatDate, today } from '@/utils/format';
 import type { Row } from '@/services/types';
 
@@ -116,6 +117,7 @@ const SETTINGS: Field[] = [
   { name: 'history', label: 'Church history (only if officially approved)', type: 'textarea' },
   { name: 'coreValues', label: 'Core values (only if officially supplied)', type: 'textarea' },
   { name: 'beliefs', label: 'What we believe (only if officially supplied)', type: 'textarea' },
+  { name: 'privacyNotice', label: 'Privacy notice (approved wording)', type: 'textarea', help: 'Shown on the Privacy page under the plain description of what this site collects.' },
   { name: 'whatToExpect', label: 'What to expect on a first visit', type: 'textarea', help: 'Shown on the Plan a visit page. Leave empty to hide it.' },
   { name: 'logoUrl', label: 'Logo', type: 'image' }, { name: 'parentLogoUrl', label: 'Parent church (RCCG) logo', type: 'image' }, { name: 'heroImageUrl', label: 'Homepage banner', type: 'image' },
   { name: 'primaryColor', label: 'Main colour', type: 'color' }, { name: 'accentColor', label: 'Accent colour', type: 'color' },
@@ -140,6 +142,7 @@ export function Settings() {
       <PageHeader title="Church settings" description="Branding and public website text. Currency is NGN and timezone Africa/Lagos." />
       {saved && <Success>Saved.</Success>}
       <Card><Form fields={SETTINGS} initial={church} onSubmit={(v) => save.mutateAsync(v)} /></Card>
+      <BackupCard />
     </>
   );
 }
@@ -182,5 +185,43 @@ export function Roles() {
       <PageHeader title="Roles and permissions" description="What each role can do. Department heads get their powers from their department, not from this table. The owner can grant extra permissions to one person under Accounts." />
       <Table head={['Permission', ...roles.map(([r]) => roleLabel(r))]} rows={perms.map((p) => ({ key: p, cells: [p, ...roles.map(([, list]) => (list.includes('*') || list.includes(p) ? '✓' : ''))] }))} />
     </>
+  );
+}
+
+const BACKUP_COLLECTIONS = ['members', 'visitors', 'followUps', 'branches', 'departments', 'departmentMemberships', 'services', 'serviceAssignments', 'events', 'eventRegistrations',
+  'sermons', 'attendance', 'announcements', 'birthdayPublications', 'mediaAssets', 'prayerRequests', 'pastoralCare', 'financialAccounts', 'financialTransactions', 'budgets', 'auditLogs'];
+
+/** Downloads everything this account is allowed to read as one JSON file. A manual copy for the free plan; see docs/BACKUP_AND_RECOVERY.md. */
+function BackupCard() {
+  const session = useSession();
+  const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false });
+  const run = async () => {
+    setState({ busy: true });
+    const data: Record<string, unknown[]> = {};
+    const skipped: string[] = [];
+    for (const col of BACKUP_COLLECTIONS) {
+      try {
+        const rows: unknown[] = [];
+        let cursor: unknown;
+        do {
+          const page = await backend.list(col, { where: orgWhere, limit: 200, after: cursor });
+          rows.push(...page.rows);
+          cursor = page.rows.length === 200 ? page.cursor : undefined;
+        } while (cursor);
+        data[col] = rows;
+      } catch { skipped.push(col); }
+    }
+    const file = { exportedAt: new Date().toISOString(), exportedBy: session.profile!.email, organizationId: env.orgId, skippedBecauseNotAllowedOrFailed: skipped, data };
+    download(`church-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(file, null, 2), 'application/json');
+    await audit(session.profile!, 'backup.export', env.orgId);
+    setState({ busy: false, note: `Downloaded ${Object.values(data).reduce((n, r) => n + r.length, 0)} records from ${Object.keys(data).length} lists.${skipped.length ? ` Not included (no access or unavailable): ${skipped.join(', ')}.` : ''}` });
+  };
+  return (
+    <Card className="mt-6">
+      <h2 className="display text-xl">Backup copy</h2>
+      <p className="mt-1 max-w-prose text-sm text-slate-600">Download a copy of the records your account can read. The free Firebase plan has no automatic backups, so do this monthly and before big changes. The file contains personal and financial data: keep it somewhere private. It does not include private messages or files.</p>
+      <Button className="mt-3" disabled={state.busy} onClick={run}>{state.busy ? 'Preparing…' : 'Download backup'}</Button>
+      {state.note && <Success>{state.note}</Success>}
+    </Card>
   );
 }

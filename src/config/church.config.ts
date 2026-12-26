@@ -17,6 +17,7 @@ export const churchDefaults = {
   coreValues: '',
   beliefs: '',
   whatToExpect: '',
+  privacyNotice: '',
   address: '',
   phone: '',
   email: '',

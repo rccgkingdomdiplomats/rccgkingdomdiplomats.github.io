@@ -91,7 +91,7 @@ export function Form({ fields, initial, submitLabel = 'Save', onSubmit, resetOnD
                     : <input {...common} type={f.type ?? 'text'} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />}
               </>
             )}
-            {f.help && <p className="mt-1 text-xs text-slate-500">{f.help}</p>}
+            {f.help && <p className="mt-1 text-xs text-slate-600">{f.help}</p>}
             {errors[f.name] && <p role="alert" className="mt-1 text-xs text-red-700">{errors[f.name]}</p>}
           </div>
         );
