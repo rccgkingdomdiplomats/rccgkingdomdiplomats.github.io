@@ -50,6 +50,18 @@ await step('visitor registration', async () => {
   const sent = globalThis.__emails?.at(-1);
   if (!sent || sent._cc !== 'babatundeawoyemi91@gmail.com' || sent['Full name'] !== 'Test Person') throw new Error('visit form did not email the church with the backup copied');
 });
+await step('prayer request page and password toggle', async () => {
+  await go(visitor, '/prayer', 'How can we pray with you?');
+  const form = visitor.locator('form').first();
+  await form.locator('[name=request]').fill('Please pray for our family');
+  await form.getByRole('button', { name: 'Send request' }).click();
+  await visitor.getByText('We are praying with you').waitFor();
+  await go(visitor, '/login', 'Sign in');
+  const pw = visitor.locator('input[name=password]');
+  if ((await pw.getAttribute('type')) !== 'password') throw new Error('password should start hidden');
+  await visitor.getByRole('button', { name: 'Show' }).click();
+  if ((await pw.getAttribute('type')) !== 'text') throw new Error('Show did not reveal the password');
+});
 await step('contact message', async () => {
   await go(visitor, '/contact', 'Send us a message');
   const form = visitor.locator('form').first();

@@ -3,8 +3,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useChurch, useSession } from '@/app/auth';
 
-const MAIN: [string, string][] = [['/about', 'About'], ['/services', 'Services'], ['/events', 'Events'], ['/announcements', 'News'], ['/ministries', 'Ministries'], ['/messages', 'Messages'], ['/contact', 'Contact']];
-const MORE: [string, string][] = [['/branches', 'Branches'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/visit', 'Plan a visit']];
+const MAIN: [string, string][] = [['/about', 'About'], ['/ministries', 'Ministries'], ['/services', 'Services'], ['/events', 'Events'], ['/messages', 'Messages'], ['/announcements', 'News'], ['/contact', 'Contact']];
+const MORE: [string, string][] = [['/branches', 'Branches'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/prayer', 'Prayer requests'], ['/visit', 'Plan a visit']];
 
 export function Crest({ src, className = '' }: { src?: string; className?: string }) {
   return src ? <img src={src} alt="" className={`seal object-cover ${className}`} /> : null;
@@ -44,7 +44,7 @@ export function PublicLayout() {
         <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="flex gap-4">
             {church.parentLogoUrl && <img src={church.parentLogoUrl} alt="RCCG" className="size-14 shrink-0 rounded-full bg-white p-0.5" />}
-            <div><p className="display text-lg text-white">{church.fullName}</p><p className="mt-1 max-w-xs">{church.address}</p><p>{[church.phone, church.email].filter(Boolean).join('  ·  ')}</p></div>
+            <div><p className="display text-lg text-white">{church.fullName}</p><p className="mt-1 italic text-(--gold)">{church.tagline}</p><p className="mt-1 max-w-xs">{church.address}</p><p>{[church.phone, church.email].filter(Boolean).join('  ·  ')}</p></div>
           </div>
           <nav aria-label="Footer" className="grid content-start gap-1">{[...MAIN, ...MORE].slice(0, 6).map(([t, l]) => <Link key={t} to={t} className="hover:text-white">{l}</Link>)}</nav>
           <div className="grid content-start gap-1">
@@ -53,6 +53,7 @@ export function PublicLayout() {
             {church.threads && <a className="hover:text-white" href={church.threads} target="_blank" rel="noreferrer">Threads</a>}
             {church.youtube && <a className="hover:text-white" href={church.youtube} target="_blank" rel="noreferrer">YouTube</a>}
             {MORE.map(([t, l]) => <Link key={t} to={t} className="hover:text-white">{l}</Link>)}
+            <Link to={user ? '/portal' : '/login'} className="hover:text-white">Member portal</Link>
           </div>
         </div>
         <hr className="rule-gold mx-auto mt-10 max-w-6xl" />

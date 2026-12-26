@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useChurch } from '@/app/auth';
+import { useSeo } from '@/app/seo';
 import { Crest } from './PublicLayout';
 import { emailChurch } from '@/services/notify';
 import { backend } from '@/services/backend';
@@ -36,6 +37,7 @@ const useBirthdays = () => {
 };
 
 export function Page({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+  useSeo(title, intro);
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
       <h1 className="display text-4xl sm:text-5xl">{title}</h1>
@@ -122,6 +124,8 @@ function Rows({ q, empty, children }: { q: { isLoading: boolean; error: unknown;
 
 export function Home() {
   const church = useChurch();
+  useSeo();
+  const ministries = useList('departments', { where: PUBLIC });
   const events = useUpcomingEvents();
   const news = useNews();
   const services = usePublished('services');
@@ -169,6 +173,13 @@ export function Home() {
         </div></div>
       )}
 
+      {church.about && (
+        <Band title="A place to grow, belong and fulfil purpose">
+          <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-slate-700">{church.about.length > 420 ? `${church.about.slice(0, 420).trimEnd()}…` : church.about}</p>
+          <Link className="btn btn-secondary mt-5" to="/about">Read more about us</Link>
+        </Band>
+      )}
+
       <Band title="When we gather" to="/services">
         <Rows q={{ ...services, rows: weekly }} empty="Service times will be published soon.">{ServiceCard}</Rows>
       </Band>
@@ -178,6 +189,18 @@ export function Home() {
           {church.vision && <div><h2 className="display text-2xl text-(--gold)">Vision</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.vision}</p></div>}
           {church.mission && <div><h2 className="display text-2xl text-(--gold)">Mission</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.mission}</p></div>}
         </div></section>
+      )}
+
+      {ministries.rows.length > 0 && (
+        <Band title="Our ministries" to="/ministries" tone="paper">
+          <div className="grid gap-4 sm:grid-cols-2">{ministries.rows.slice(0, 6).map((d) => (
+            <Link key={d.id} to="/ministries" className="card block hover:border-(--primary)">
+              <h3 className="display text-xl">{d.name}</h3>
+              {d.description && <p className="mt-1 line-clamp-2 text-sm text-slate-600">{d.description}</p>}
+              {d.meetingSchedule && <p className="mt-2 text-sm font-semibold text-(--accent)">{d.meetingSchedule}</p>}
+            </Link>))}
+          </div>
+        </Band>
       )}
 
       <Band title="Upcoming events" to="/events"><Rows q={{ ...events, rows: events.rows.slice(0, 4) }} empty="No upcoming events yet.">{EventCard}</Rows></Band>
@@ -200,9 +223,19 @@ export function Home() {
         </Band>
       )}
 
-      <section className="hero-ink"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-14">
-        <div><h2 className="display text-3xl sm:text-4xl">New here?</h2><p className="mt-2 max-w-md text-slate-200">Tell us you are coming and we will be ready to welcome you.</p></div>
-        <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
+      <Band title="How can we pray with you?">
+        <p className="max-w-prose text-lg text-slate-700">Share what is on your heart. Your request is private: only authorised pastoral team members can read it, and it is never shown on this website.</p>
+        <Link className="btn btn-primary mt-5" to="/prayer">Send a prayer request</Link>
+      </Band>
+
+      <section className="hero-ink"><div className="mx-auto max-w-6xl px-4 py-16 text-center">
+        <h2 className="display text-3xl sm:text-4xl">Live as an Ambassador of the Kingdom</h2>
+        <p className="mx-auto mt-3 max-w-md text-slate-200">We would love to welcome you, whether you are visiting for the first time or looking for a church family.</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
+          <Link className="btn btn-outline-light" to="/ministries">Explore our ministries</Link>
+          <Link className="btn btn-outline-light" to="/contact">Contact us</Link>
+        </div>
       </div></section>
     </>
   );
@@ -210,12 +243,30 @@ export function Home() {
 
 export function About() {
   const c = useChurch();
-  const sections = [['About us', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Leadership', c.leadership]].filter(([, t]) => t);
+  useSeo(`About ${c.name}`, c.about || undefined);
+  const parts: [string, string][] = ([['Who we are', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Leadership', c.leadership]] as [string, string][]).filter(([, t]) => t);
   return (
-    <Page title={`About ${c.name}`}>
-      {sections.length ? sections.map(([h, t]) => <section key={h} className="mb-6 max-w-3xl"><h2 className="text-xl font-bold">{h}</h2><p className="mt-1 whitespace-pre-line text-slate-700">{t}</p></section>)
-        : <Empty>Information about our church will be published soon.</Empty>}
-    </Page>
+    <div className="mx-auto max-w-6xl px-4 py-12">
+      <h1 className="display text-4xl sm:text-5xl">About {c.name}</h1>
+      <hr className="rule-gold mt-4 w-40" />
+      <p className="display mt-4 text-xl italic text-(--accent)">{c.tagline}</p>
+      {parts.length ? (
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_20rem]">
+          <div className="ledger">{parts.map(([h, t]) => (
+            <section key={h} className="grid gap-2 py-8 md:grid-cols-[10rem_1fr] md:gap-8">
+              <h2 className="display text-2xl text-(--primary)">{h}</h2>
+              <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-slate-700">{t}</p>
+            </section>))}
+          </div>
+          <aside className="card h-fit">
+            <div className="flex items-center gap-4">
+              {c.parentLogoUrl && <img src={c.parentLogoUrl} alt="The Redeemed Christian Church of God" className="size-16 rounded-full" />}
+              <div><h2 className="font-semibold">Part of RCCG</h2><p className="text-sm text-slate-600">We are a parish family of The Redeemed Christian Church of God.</p></div>
+            </div>
+          </aside>
+        </div>
+      ) : <div className="mt-8"><Empty>Information about our church will be published soon.</Empty></div>}
+    </div>
   );
 }
 
@@ -227,8 +278,20 @@ export function Branches() {
 
 export function Ministries() {
   const q = useList('departments', { where: PUBLIC });
-  return <Page title="Departments and ministries"><Listing q={q} empty="Departments will be listed soon.">{(d) => (
-    <Card key={d.id}><h2 className="font-semibold">{d.name}</h2><p className="text-sm text-slate-600">{d.description}</p><p className="mt-1 text-sm">{d.meetingSchedule}</p></Card>)}</Listing></Page>;
+  const [term, setTerm] = useState('');
+  const rows = q.rows.filter((d) => `${d.name} ${d.description}`.toLowerCase().includes(term.toLowerCase()));
+  return (
+    <Page title="Ministries and departments" intro="Every ministry is a way to belong and to serve. Find one that fits you.">
+      {q.rows.length > 6 && <div className="mb-6 max-w-sm"><label htmlFor="ms" className="mb-1 block text-sm font-medium">Search ministries</label><input id="ms" className="input" value={term} onChange={(e) => setTerm(e.target.value)} /></div>}
+      <Listing q={{ ...q, rows }} empty="Ministries will be listed soon.">{(d) => (
+        <Card key={d.id}>
+          <h2 className="display text-2xl">{d.name}</h2>
+          {d.description && <p className="mt-2 text-slate-600">{d.description}</p>}
+          {d.meetingSchedule && <p className="mt-3 text-sm font-semibold text-(--accent)">{d.meetingSchedule}</p>}
+          <Link className="mt-4 inline-block text-sm font-semibold text-(--primary) underline underline-offset-4" to="/contact">Ask how to join</Link>
+        </Card>)}</Listing>
+    </Page>
+  );
 }
 
 export function Services() {
@@ -300,12 +363,26 @@ export function Announcements() {
 
 export function Sermons() {
   const q = usePublished('sermons');
-  return <Page title="Messages"><Listing q={{ ...q, rows: [...q.rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')) }} empty="No messages published yet.">{(s) => (
-    <Card key={s.id}>
-      {s.thumbnailUrl && <img src={s.thumbnailUrl} alt="" className="mb-2 aspect-video w-full rounded-lg object-cover" />}
-      <p className="text-sm text-slate-500">{formatDate(s.date)}</p><h2 className="font-semibold">{s.title}</h2><p className="text-sm">{s.speaker} {s.scripture && `· ${s.scripture}`}</p>
-      {s.mediaUrl && <a className="text-sm text-(--primary)" href={s.mediaUrl} target="_blank" rel="noreferrer">Watch or listen</a>}
-    </Card>)}</Listing></Page>;
+  const [term, setTerm] = useState('');
+  const rows = [...q.rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    .filter((r) => `${r.title} ${r.speaker} ${r.scripture}`.toLowerCase().includes(term.toLowerCase()));
+  return (
+    <Page title="Messages" intro="Teaching from our services. Search by title, preacher or scripture.">
+      <div className="mb-6 max-w-sm"><label htmlFor="sq" className="mb-1 block text-sm font-medium">Search messages</label><input id="sq" className="input" value={term} onChange={(e) => setTerm(e.target.value)} /></div>
+      <Listing q={{ ...q, rows }} empty={term ? 'No message matches your search.' : 'No messages published yet.'}>{(s) => (
+        <Card key={s.id}>
+          {s.thumbnailUrl && <img src={s.thumbnailUrl} alt="" loading="lazy" className="mb-3 aspect-video w-full rounded-lg object-cover" />}
+          <p className="text-sm font-semibold text-(--accent)">{formatDate(s.date)}</p>
+          <h2 className="display text-xl">{s.title}</h2>
+          <p className="text-sm text-slate-600">{[s.speaker, s.scripture].filter(Boolean).join('  ·  ')}</p>
+          {s.description && <p className="mt-2 text-sm">{s.description}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            {s.mediaUrl && <a className="btn btn-primary" href={s.mediaUrl} target="_blank" rel="noreferrer">Watch or listen</a>}
+            <ShareButtons title={s.title} path="/messages" />
+          </div>
+        </Card>)}</Listing>
+    </Page>
+  );
 }
 
 export function Celebrations() {
@@ -317,8 +394,35 @@ export function Celebrations() {
 
 export function Gallery() {
   const q = useList('mediaAssets', { where: [...orgWhere, ['approved', '==', true]] });
-  return <Page title="Gallery"><Listing q={q} empty="Photographs will appear here once approved.">{(m) => (
-    <figure key={m.id}><img src={m.url} alt={m.title} loading="lazy" className="aspect-video w-full rounded-xl object-cover" /><figcaption className="mt-1 text-sm">{m.title}</figcaption></figure>)}</Listing></Page>;
+  const [at, setAt] = useState<number | null>(null);
+  const rows = q.rows;
+  const open = at !== null ? rows[at] : null;
+  const step = (d: number) => setAt((i) => (i === null ? i : (i + d + rows.length) % rows.length));
+  return (
+    <Page title="Gallery" intro="Moments from our life together.">
+      <Listing q={q} empty="Photographs will appear here once approved.">{(m) => (
+        <figure key={m.id}>
+          <button type="button" className="block w-full overflow-hidden rounded-2xl" aria-label={`Open ${m.title}`} onClick={() => setAt(rows.findIndex((r) => r.id === m.id))}>
+            <img src={m.url} alt={m.title} loading="lazy" className="aspect-video w-full object-cover transition-transform duration-300 hover:scale-[1.03]" />
+          </button>
+          <figcaption className="mt-1 text-sm">{m.title}</figcaption>
+        </figure>)}</Listing>
+      {open && (
+        <div role="dialog" aria-modal="true" aria-label={open.title} className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4"
+          onClick={() => setAt(null)} onKeyDown={(e) => { if (e.key === 'Escape') setAt(null); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); }}>
+          <div className="max-h-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
+            <img src={open.url} alt={open.title} className="max-h-[78vh] rounded-xl object-contain" />
+            <p className="mt-2 text-center text-white">{open.title}</p>
+            <div className="mt-2 flex justify-center gap-2">
+              <Button variant="secondary" onClick={() => step(-1)}>Previous</Button>
+              <Button variant="secondary" autoFocus onClick={() => setAt(null)}>Close</Button>
+              <Button variant="secondary" onClick={() => step(1)}>Next</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Page>
+  );
 }
 
 export function Contact() {
@@ -347,10 +451,35 @@ export function Contact() {
   );
 }
 
+function PrayerForm() {
+  const branches = useList('branches', { where: PUBLIC });
+  const [prayed, setPrayed] = useState(false);
+  const ready = branches.rows.length > 0;
+  const branchField: Field = { name: 'branchId', label: 'Branch', type: 'select', required: true, default: branches.rows.length === 1 ? branches.rows[0].id : '', options: branches.rows.map((b) => [b.id, b.name] as [string, string]) };
+  return (
+    <>
+      <p className="mb-3 text-sm text-slate-600">Only authorised pastoral team members can read your request. It is never shown on this website.</p>
+      {prayed ? <Success>Your request has been received. We are praying with you.</Success> : !ready ? <Empty>Prayer requests are not open yet.</Empty> : (
+        <Form key={branches.rows.length} submitLabel="Send request" fields={[
+          { name: 'name', label: 'Your name (optional)', max: 100 }, { name: 'contact', label: 'Phone or email (optional)', max: 120 }, branchField,
+          { name: 'request', label: 'Prayer request', type: 'textarea', required: true, max: 1500 },
+        ]} onSubmit={async (v) => {
+          await backend.set('prayerRequests', backend.newId('prayerRequests'), { ...v, organizationId: env.orgId, createdAt: backend.now() });
+          setPrayed(true);
+        }} />
+      )}
+    </>
+  );
+}
+
+export function Prayer() {
+  return <Page title="How can we pray with you?" intro="Share what is on your heart. You do not need an account."><Card className="max-w-xl"><PrayerForm /></Card></Page>;
+}
+
 export function Visit() {
+  const church = useChurch();
   const branches = useList('branches', { where: PUBLIC });
   const [done, setDone] = useState(false);
-  const [prayed, setPrayed] = useState(false);
   const branchField: Field = { name: 'branchId', label: 'Branch', type: 'select', required: true, default: branches.rows.length === 1 ? branches.rows[0].id : '', options: branches.rows.map((b) => [b.id, b.name] as [string, string]) };
   const fields: Field[] = [
     { name: 'fullName', label: 'Full name', required: true, max: 100 }, { name: 'phone', label: 'Phone number', type: 'tel', required: true, max: 30 },
@@ -365,6 +494,11 @@ export function Visit() {
   return (
     <Page title="Plan a visit" intro="We would love to welcome you. Tell us a little about yourself.">
       <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="lg:col-span-2">
+          <h2 className="display text-2xl">Find us</h2>
+          <p className="mt-1 text-slate-700">{church.address || 'Our address will be published soon.'}</p>
+          {church.address && <a className="btn btn-secondary mt-3" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(church.address)}`} target="_blank" rel="noreferrer">Get directions</a>}
+        </Card>
         <Card>
           <h2 className="mb-3 font-bold">Visitor registration</h2>
           {done ? <Success>Thank you. Your details have been received and the church team has been notified.</Success> : (
@@ -385,17 +519,7 @@ export function Visit() {
         </Card>
         <Card>
           <h2 className="mb-1 font-bold">Prayer request (optional)</h2>
-          <p className="mb-3 text-sm text-slate-600">Only the pastoral team can read this.</p>
-          {prayed ? <Success>Your request has been received. We are praying with you.</Success> : !ready ? <Empty>Not open yet.</Empty> : (
-            <Form key={branches.rows.length} submitLabel="Send request" fields={[
-              { name: 'name', label: 'Your name', max: 100 }, { name: 'contact', label: 'Phone or email', max: 120 }, branchField,
-              { name: 'request', label: 'Prayer request', type: 'textarea', required: true, max: 1500 },
-            ]} onSubmit={async (v) => {
-              const id = backend.newId('prayerRequests');
-              await backend.set('prayerRequests', id, { ...v, organizationId: env.orgId, createdAt: backend.now() });
-              setPrayed(true);
-            }} />
-          )}
+          <PrayerForm />
         </Card>
       </div>
     </Page>

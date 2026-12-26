@@ -87,6 +87,7 @@ export function Form({ fields, initial, submitLabel = 'Save', onSubmit, resetOnD
                       {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   ) : f.type === 'image' ? <ImageInput id={id} label={f.label} value={values[f.name]} onChange={(v) => set(f.name, v)} />
+                    : f.type === 'password' ? <PasswordInput {...common} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />
                     : <input {...common} type={f.type ?? 'text'} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />}
               </>
             )}
@@ -100,5 +101,15 @@ export function Form({ fields, initial, submitLabel = 'Save', onSubmit, resetOnD
         <Button type="submit" busy={busy}>{submitLabel}</Button>
       </div>
     </form>
+  );
+}
+
+function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? 'text' : 'password'} className={`${props.className ?? ''} pr-20`} />
+      <button type="button" className="absolute inset-y-0 right-0 px-3 text-sm font-semibold text-(--primary)" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? 'Hide' : 'Show'}</button>
+    </div>
   );
 }

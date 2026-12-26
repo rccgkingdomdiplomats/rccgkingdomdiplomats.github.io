@@ -48,7 +48,7 @@ export const router = createHashRouter([
       { path: '/ministries', element: <site.Ministries /> }, { path: '/services', element: <site.Services /> }, { path: '/events', element: <site.Events /> },
       { path: '/events/:id', element: <site.EventDetail /> }, { path: '/announcements', element: <site.Announcements /> }, { path: '/messages', element: <site.Sermons /> },
       { path: '/celebrations', element: <site.Celebrations /> }, { path: '/gallery', element: <site.Gallery /> }, { path: '/contact', element: <site.Contact /> },
-      { path: '/visit', element: <site.Visit /> }, { path: '/login', element: <Login /> }, { path: '/register', element: <Register /> },
+      { path: '/visit', element: <site.Visit /> }, { path: '/prayer', element: <site.Prayer /> }, { path: '/login', element: <Login /> }, { path: '/register', element: <Register /> },
       { path: '*', element: <NotFound /> },
     ],
   },

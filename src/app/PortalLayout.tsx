@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Menu, LayoutDashboard, UserRound, ListChecks, HeartHandshake, Building2, MessageSquare, Bell, QrCode, Users, UserPlus, KeyRound, Cake, FilePenLine, HandHeart, Sparkles, CalendarClock, ClipboardList, CalendarDays, Ticket, CalendarCheck, Network, Presentation, Megaphone, Mic, Images, Settings, Landmark, MapPin, Shield, Flag, ScrollText, LogOut, Circle, type LucideIcon } from 'lucide-react';
+import { Menu, PanelLeftClose, PanelLeftOpen, LayoutDashboard, UserRound, ListChecks, HeartHandshake, Building2, MessageSquare, Bell, QrCode, Users, UserPlus, KeyRound, Cake, FilePenLine, HandHeart, Sparkles, CalendarClock, ClipboardList, CalendarDays, Ticket, CalendarCheck, Network, Presentation, Megaphone, Mic, Images, Settings, Landmark, MapPin, Shield, Flag, ScrollText, LogOut, Circle, type LucideIcon } from 'lucide-react';
 
 const ICONS: Record<string, LucideIcon> = {
   '': LayoutDashboard, profile: UserRound, tasks: ListChecks, followups: HeartHandshake, departments: Building2, messages: MessageSquare, notifications: Bell, checkin: QrCode,
@@ -48,8 +48,10 @@ function Shell({ church: name, open, setOpen }: { church: string; open: boolean;
   const branches = useBranches();
   const unread = useList('notifications', { where: [['userId', '==', session.profile!.id], ['read', '==', false]] }).rows.length;
   const church = useChurch();
+  const [narrow, setNarrow] = useState(() => { try { return localStorage.getItem('kd-sidebar') === 'narrow'; } catch { return false; } });
+  const toggleNarrow = () => setNarrow((v) => { try { localStorage.setItem('kd-sidebar', v ? 'wide' : 'narrow'); } catch { /* storage unavailable */ } return !v; });
   return (
-    <div className="min-h-screen bg-(--paper) lg:grid lg:grid-cols-[16rem_1fr]">
+    <div className={`min-h-screen bg-(--paper) lg:grid ${narrow ? 'lg:grid-cols-[4.5rem_1fr]' : 'lg:grid-cols-[16rem_1fr]'}`}>
       <div className="ink flex items-center justify-between gap-3 p-3 lg:hidden print:hidden">
         <Link to="/" className="flex min-w-0 items-center gap-2">{church.logoUrl && <img src={church.logoUrl} alt="" className="seal size-8" />}<b className="display truncate text-white">{name}</b></Link>
         <Button variant="ghost" className="text-white" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Menu /></Button>
@@ -57,21 +59,21 @@ function Shell({ church: name, open, setOpen }: { church: string; open: boolean;
       <aside className={`${open ? 'block' : 'hidden'} ink p-3 lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto print:hidden`}>
         <Link to="/" className="mb-5 hidden items-center gap-3 px-1 pt-1 lg:flex">
           {church.logoUrl && <img src={church.logoUrl} alt="" className="seal size-10 shrink-0" />}
-          <span className="display text-base leading-tight text-white">{name}</span>
+          <span className={`display text-base leading-tight text-white ${narrow ? 'lg:hidden' : ''}`}>{name}</span>
         </Link>
         <nav aria-label="Portal">
           {NAV.map(([group, items]) => {
             const visible = items.filter(([, , p]) => !p || session.can(p));
             return visible.length ? (
               <div key={group} className="mb-4">
-                <p className="px-2 pb-1 text-xs font-semibold text-slate-400">{group}</p>
+                <p className={`px-2 pb-1 text-xs font-semibold text-slate-400 ${narrow ? 'lg:hidden' : ''}`}>{group}</p>
                 {visible.map(([to, label]) => {
                   const Icon = ICONS[to] ?? Circle;
                   return (
-                    <NavLink key={to} to={`/portal/${to}`} end={to === ''} onClick={() => setOpen(false)}
+                    <NavLink key={to} to={`/portal/${to}`} end={to === ''} title={narrow ? label : undefined} onClick={() => setOpen(false)}
                       className={({ isActive }) => `flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm ${isActive ? 'bg-white/12 font-semibold text-(--gold)' : 'text-slate-300 hover:bg-white/8 hover:text-white'}`}>
                       <Icon className="size-4 shrink-0" aria-hidden />
-                      <span>{label}</span>
+                      <span className={narrow ? 'lg:sr-only' : ''}>{label}</span>
                       {to === 'notifications' && unread > 0 && <span className="ml-auto rounded-full bg-red-600 px-1.5 text-xs text-white">{unread}</span>}
                     </NavLink>
                   );
@@ -80,7 +82,8 @@ function Shell({ church: name, open, setOpen }: { church: string; open: boolean;
             ) : null;
           })}
         </nav>
-        <Button variant="secondary" className="w-full" onClick={() => backend.signOut()}><LogOut className="size-4" aria-hidden /> Sign out</Button>
+        <Button variant="secondary" className="w-full" onClick={() => backend.signOut()}><LogOut className="size-4" aria-hidden /> <span className={narrow ? 'lg:sr-only' : ''}>Sign out</span></Button>
+        <Button variant="ghost" className="mt-2 hidden w-full text-slate-300 lg:inline-flex" aria-pressed={narrow} aria-label={narrow ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleNarrow}>{narrow ? <PanelLeftOpen className="size-4" /> : <><PanelLeftClose className="size-4" /> Collapse</>}</Button>
       </aside>
       <main className="min-w-0 p-4 lg:p-8">
         {session.staff && branches.length > 0 && (
