@@ -71,5 +71,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
 export function useChurch(): ChurchSettings {
   const { data } = useQuery({ queryKey: ['publicSite'], queryFn: () => backend.get('publicSite', env.orgId), staleTime: 300_000 });
-  return { ...churchDefaults, ...(data ?? {}) };
+  const merged = { ...churchDefaults, ...(data ?? {}) };
+  // Colours saved by the first version of the site are replaced by the current brand colours.
+  if (merged.primaryColor === '#1e3a8a') merged.primaryColor = churchDefaults.primaryColor;
+  if (merged.accentColor === '#b45309') merged.accentColor = churchDefaults.accentColor;
+  return merged;
 }

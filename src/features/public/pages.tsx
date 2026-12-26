@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useChurch } from '@/app/auth';
+import { Crest } from './PublicLayout';
 import { backend } from '@/services/backend';
 import { orgWhere, useDoc, useList } from '@/services/data';
 import { env } from '@/config/env';
 import type { Row, Where } from '@/services/types';
-import { addDays, formatDate, today, WEEKDAYS } from '@/utils/format';
+import { addDays, formatDate, today, weekdayOf, WEEKDAYS } from '@/utils/format';
 import { daysUntilBirthday } from '@/utils/birthdays';
 import { Form, type Field } from '@/components/Form';
 import { Button, Card, Empty, ErrorNote, Loading, ShareButtons, Success } from '@/components/ui';
@@ -35,10 +36,11 @@ const useBirthdays = () => {
 
 export function Page({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-      {intro && <p className="mt-2 max-w-2xl text-slate-600">{intro}</p>}
-      <div className="mt-6">{children}</div>
+    <div className="mx-auto max-w-6xl px-4 py-12">
+      <h1 className="display text-4xl sm:text-5xl">{title}</h1>
+      <hr className="rule-gold mt-4 w-40" />
+      {intro && <p className="mt-4 max-w-2xl text-lg text-slate-600">{intro}</p>}
+      <div className="mt-8">{children}</div>
     </div>
   );
 }
@@ -50,35 +52,72 @@ function Listing({ q, empty, children }: { q: { isLoading: boolean; error: unkno
   return q.rows.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{q.rows.map(children)}</div> : <Empty>{empty}</Empty>;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const EventCard = (e: Row) => (
-  <Card key={e.id}>
-    {e.posterUrl && <img src={e.posterUrl} alt="" className="mb-3 aspect-video w-full rounded-lg object-cover" />}
-    <p className="text-sm font-medium text-(--accent)">{formatDate(e.date)} {e.startTime}</p>
-    <h3 className="font-semibold"><Link to={`/events/${e.id}`}>{e.title}</Link></h3>
-    <p className="text-sm text-slate-600">{e.venue}</p>
-    {e.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
-  </Card>
+  <Link key={e.id} to={`/events/${e.id}`} className="group grid grid-cols-[4.5rem_1fr_auto] items-center gap-4 py-4 sm:grid-cols-[5.5rem_1fr_auto]">
+    <div className="text-center leading-none">
+      <p className="display text-4xl text-(--primary)">{e.date?.slice(8, 10)}</p>
+      <p className="mt-1 text-sm font-semibold text-(--accent)">{MONTHS[Number(e.date?.slice(5, 7)) - 1]} {e.date?.slice(0, 4)}</p>
+    </div>
+    <div className="min-w-0">
+      <h3 className="text-lg font-semibold group-hover:underline">{e.title}</h3>
+      <p className="text-sm text-slate-600">{[e.startTime, e.venue].filter(Boolean).join(' at ')}</p>
+      {e.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
+    </div>
+    {e.registrationOpen && e.status !== 'cancelled' && <span className="btn btn-secondary hidden sm:inline-flex">Register</span>}
+  </Link>
 );
 const NewsCard = (a: Row) => (
-  <Card key={a.id}>
-    <p className="text-sm text-slate-500">{formatDate(a.publishDate)}</p>
-    <h3 className="font-semibold">{a.title}</h3>
-    <p className="my-2 whitespace-pre-line text-sm text-slate-700">{a.body}</p>
-    <ShareButtons title={a.title} path="/announcements" />
-  </Card>
+  <article key={a.id} className="grid gap-1 py-5 sm:grid-cols-[8rem_1fr] sm:gap-6">
+    <p className="text-sm font-semibold text-(--accent)">{formatDate(a.publishDate)}</p>
+    <div>
+      <h3 className="text-lg font-semibold">{a.title}</h3>
+      <p className="my-2 max-w-prose whitespace-pre-line text-slate-700">{a.body}</p>
+      <ShareButtons title={a.title} path="/announcements" />
+    </div>
+  </article>
 );
 const ServiceCard = (s: Row) => (
-  <Card key={s.id}>
-    <p className="text-sm font-medium text-(--accent)">{s.recurrence === 'weekly' ? `Every ${WEEKDAYS[Number(s.weekday)] ?? ''}` : formatDate(s.date)}</p>
-    <h3 className="font-semibold">{s.name}</h3>
-    <p className="text-sm text-slate-600">{[s.startTime, s.endTime].filter(Boolean).join(' – ')} · {s.venue}</p>
-    <p className="mt-2 text-sm">{s.description}</p>
-  </Card>
+  <div key={s.id} className="grid gap-1 py-5 sm:grid-cols-[11rem_1fr_auto] sm:items-baseline sm:gap-6">
+    <p className="display text-2xl text-(--primary)">{s.recurrence === 'weekly' ? WEEKDAYS[Number(s.weekday)] ?? '' : formatDate(s.date)}</p>
+    <div>
+      <h3 className="font-semibold">{s.name}</h3>
+      {s.description && <p className="max-w-prose text-sm text-slate-600">{s.description}</p>}
+      {s.venue && <p className="text-sm text-slate-600">{s.venue}</p>}
+      {s.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
+    </div>
+    <p className="font-semibold tabular-nums">{[s.startTime, s.endTime].filter(Boolean).join(' to ')}</p>
+  </div>
 );
 
-const Heading = ({ children, to }: { children: ReactNode; to: string }) => (
-  <div className="mb-3 mt-10 flex items-baseline justify-between"><h2 className="text-xl font-bold">{children}</h2><Link className="text-sm text-(--primary)" to={to}>See all</Link></div>
-);
+/** Next date a weekly service meets, or the date of a one-off service, in church time. */
+export function nextMeeting(s: Row, from = today()): string | null {
+  if (s.status === 'cancelled' || s.status === 'archived') return null;
+  if (s.recurrence !== 'weekly') return s.date && s.date >= from ? s.date : null;
+  const ahead = (Number(s.weekday) - weekdayOf(from) + 7) % 7;
+  return addDays(from, ahead);
+}
+
+function Band({ title, to, children, tone = 'white' }: { title: string; to?: string; children: ReactNode; tone?: 'white' | 'paper' }) {
+  return (
+    <section className={tone === 'paper' ? 'bg-(--paper)' : ''}>
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-14 lg:grid-cols-[14rem_1fr] lg:gap-12">
+        <div>
+          <h2 className="section-title">{title}</h2>
+          {to && <Link className="mt-2 inline-block text-sm font-semibold text-(--primary) underline underline-offset-4" to={to}>See all</Link>}
+        </div>
+        <div>{children}</div>
+      </div>
+    </section>
+  );
+}
+
+function Rows({ q, empty, children }: { q: { isLoading: boolean; error: unknown; rows: Row[] }; empty: string; children: (row: Row) => ReactNode }) {
+  if (!backend.configured) return <Empty>{empty}</Empty>;
+  if (q.isLoading) return <Loading />;
+  if (q.error) return <ErrorNote error={q.error} />;
+  return q.rows.length ? <div className="ledger">{q.rows.map(children)}</div> : <Empty>{empty}</Empty>;
+}
 
 export function Home() {
   const church = useChurch();
@@ -88,55 +127,81 @@ export function Home() {
   const sermons = usePublished('sermons');
   const birthdays = useBirthdays();
   const branches = useList('branches', { where: PUBLIC });
+  const programme = usePublished('serviceAssignments');
   const latest = [...sermons.rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
-  const programme = useList('serviceAssignments', { where: PUBLISHED });
   const nextProgramme = programme.rows.filter((p) => p.date >= today()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const weekly = services.rows.filter((s) => s.status !== 'archived' && (s.recurrence === 'weekly' || s.date >= today()));
+  const next = weekly.map((s) => ({ s, on: nextMeeting(s) })).filter((x) => x.on).sort((a, b) => a.on!.localeCompare(b.on!))[0];
   return (
     <>
-      <section className="hero px-4 py-20 text-center text-white" style={church.heroImageUrl ? { backgroundImage: `linear-gradient(rgb(15 23 42 / .7), rgb(15 23 42 / .7)), url(${JSON.stringify(church.heroImageUrl)})` } : undefined}>
-        <p className="text-sm uppercase tracking-widest opacity-80">{church.tagline}</p>
-        <h1 className="mx-auto mt-2 max-w-3xl text-4xl font-bold sm:text-5xl">{church.name}</h1>
-        <p className="mx-auto mt-4 max-w-xl text-lg opacity-90">{church.welcome}</p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link className="btn bg-white text-slate-900" to="/visit">I am visiting</Link>
-          <Link className="btn border border-white/60 text-white" to="/services">Service times</Link>
+      <section className="hero-ink" data-bg={church.heroImageUrl ? '' : undefined} style={church.heroImageUrl ? ({ '--hero-image': `url(${JSON.stringify(church.heroImageUrl)})` } as React.CSSProperties) : undefined}>
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:py-24 lg:grid-cols-[1.2fr_1fr]">
+          <div>
+            <h1 className="display text-5xl text-white sm:text-6xl lg:text-7xl">{church.name}</h1>
+            <p className="display mt-4 text-2xl font-normal italic text-(--gold) sm:text-3xl">{church.tagline}</p>
+            <p className="mt-5 max-w-md text-lg text-slate-200">{church.welcome}</p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
+              <Link className="btn btn-outline-light" to="/services">Service times</Link>
+            </div>
+          </div>
+          <div className="order-first mx-auto w-48 sm:w-60 lg:order-none lg:w-80">
+            <Crest src={church.logoUrl} className="aspect-square w-full" />
+          </div>
+        </div>
+        <div className="border-t border-white/15 bg-black/30">
+          <dl className="mx-auto grid max-w-6xl divide-white/15 px-4 text-sm sm:grid-cols-3 sm:divide-x">
+            <div className="py-4 sm:pr-6"><dt className="text-slate-400">Next gathering</dt>
+              <dd className="mt-0.5 font-semibold text-white">{next ? `${WEEKDAYS[weekdayOf(next.on!)]} ${formatDate(next.on!).slice(0, 5)}, ${next.s.startTime || ''} ${next.s.name}` : 'Service times coming soon'}</dd></div>
+            <div className="py-4 sm:px-6"><dt className="text-slate-400">Where</dt><dd className="mt-0.5 font-semibold text-white">{next?.s.venue || church.address || 'Address coming soon'}</dd></div>
+            <div className="py-4 sm:pl-6"><dt className="text-slate-400">Questions</dt><dd className="mt-0.5 font-semibold text-white">{church.phone || church.email || <Link to="/contact">Contact us</Link>}</dd></div>
+          </dl>
         </div>
       </section>
-      <div className="mx-auto max-w-6xl px-4">
-        {(church.vision || church.mission) && (
-          <div className="mt-10 grid gap-4 sm:grid-cols-2">
-            {church.vision && <Card><h2 className="font-bold">Our vision</h2><p className="mt-1 text-slate-700">{church.vision}</p></Card>}
-            {church.mission && <Card><h2 className="font-bold">Our mission</h2><p className="mt-1 text-slate-700">{church.mission}</p></Card>}
+
+      {nextProgramme && (
+        <div className="border-b border-(--line) bg-(--paper)"><div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-6 gap-y-1 px-4 py-4">
+          <p className="font-semibold text-(--accent)">{formatDate(nextProgramme.date)}</p>
+          <p className="display text-xl">{nextProgramme.theme || nextProgramme.serviceName}</p>
+          <p className="text-sm text-slate-600">{[nextProgramme.preacher && `Preacher: ${nextProgramme.preacher}`, nextProgramme.coordinator && `Service leader: ${nextProgramme.coordinator}`].filter(Boolean).join('   ')}</p>
+        </div></div>
+      )}
+
+      <Band title="When we gather" to="/services">
+        <Rows q={{ ...services, rows: weekly }} empty="Service times will be published soon.">{ServiceCard}</Rows>
+      </Band>
+
+      {(church.vision || church.mission) && (
+        <section className="ink"><div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-2">
+          {church.vision && <div><h2 className="display text-2xl text-(--gold)">Vision</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.vision}</p></div>}
+          {church.mission && <div><h2 className="display text-2xl text-(--gold)">Mission</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.mission}</p></div>}
+        </div></section>
+      )}
+
+      <Band title="Upcoming events" to="/events"><Rows q={{ ...events, rows: events.rows.slice(0, 4) }} empty="No upcoming events yet.">{EventCard}</Rows></Band>
+      <Band title="News" to="/announcements" tone="paper"><Rows q={{ ...news, rows: news.rows.slice(0, 3) }} empty="No announcements at the moment.">{NewsCard}</Rows></Band>
+
+      {latest && (
+        <Band title="Latest message" to="/messages">
+          <div className="grid gap-5 sm:grid-cols-[16rem_1fr] sm:items-center">
+            {latest.thumbnailUrl && <img src={latest.thumbnailUrl} alt="" className="aspect-video w-full rounded-lg object-cover" />}
+            <div><p className="text-sm font-semibold text-(--accent)">{formatDate(latest.date)}</p><h3 className="display text-3xl">{latest.title}</h3><p className="text-slate-600">{latest.speaker}</p>
+              {latest.mediaUrl && <a className="btn btn-primary mt-4" href={latest.mediaUrl} target="_blank" rel="noreferrer">Watch or listen</a>}</div>
           </div>
-        )}
-        {nextProgramme && (
-          <Card className="mt-10">
-            <p className="text-sm font-medium text-(--accent)">Next programme · {formatDate(nextProgramme.date)}</p>
-            <h2 className="text-xl font-bold">{nextProgramme.theme || nextProgramme.serviceName}</h2>
-            {nextProgramme.preacher && <p>Preacher: {nextProgramme.preacher}</p>}
-            {nextProgramme.coordinator && <p>Service leader: {nextProgramme.coordinator}</p>}
-          </Card>
-        )}
-        <Heading to="/announcements">Announcements</Heading>
-        <Listing q={{ ...news, rows: news.rows.slice(0, 3) }} empty="No announcements at the moment.">{NewsCard}</Listing>
-        <Heading to="/services">Weekly services</Heading>
-        <Listing q={{ ...services, rows: services.rows.filter((s) => s.recurrence === 'weekly' && s.status !== 'archived') }} empty="Service times will be published soon.">{ServiceCard}</Listing>
-        <Heading to="/events">Upcoming events</Heading>
-        <Listing q={{ ...events, rows: events.rows.slice(0, 3) }} empty="No upcoming events yet.">{EventCard}</Listing>
-        {birthdays.rows.length > 0 && (<>
-          <Heading to="/celebrations">Celebrations</Heading>
-          <p>Happy birthday to {birthdays.rows.map((b) => b.name).join(', ')}.</p>
-        </>)}
-        {latest && (<>
-          <Heading to="/messages">Latest message</Heading>
-          <Card><h3 className="font-semibold">{latest.title}</h3><p className="text-sm">{latest.speaker}</p>
-            {latest.mediaUrl && <a className="text-(--primary)" href={latest.mediaUrl} target="_blank" rel="noreferrer">Watch or listen</a>}</Card>
-        </>)}
-        {branches.rows.length > 0 && (<>
-          <Heading to="/branches">Where we meet</Heading>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{branches.rows.map((b) => <Card key={b.id}><h3 className="font-semibold">{b.name}</h3><p className="text-sm">{b.address}</p></Card>)}</div>
-        </>)}
-      </div>
+        </Band>
+      )}
+
+      {(birthdays.rows.length > 0 || branches.rows.length > 0) && (
+        <Band title="Our family" tone="paper">
+          {birthdays.rows.length > 0 && <p className="display mb-6 text-2xl">Happy birthday to {birthdays.rows.map((b) => b.name).join(', ')}.</p>}
+          {branches.rows.length > 0 && <div className="ledger">{branches.rows.map((b) => <div key={b.id} className="grid gap-1 py-4 sm:grid-cols-[14rem_1fr]"><h3 className="font-semibold">{b.name}</h3><p className="text-slate-600">{b.address}</p></div>)}</div>}
+        </Band>
+      )}
+
+      <section className="hero-ink"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-14">
+        <div><h2 className="display text-3xl sm:text-4xl">New here?</h2><p className="mt-2 max-w-md text-slate-200">Tell us you are coming and we will be ready to welcome you.</p></div>
+        <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
+      </div></section>
     </>
   );
 }

@@ -16,6 +16,8 @@
     "test:e2e": "node tests/e2e/smoke.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/bodoni-moda": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.0",
     "@tanstack/react-query": "^5.108.9",
     "firebase": "^13.5.1",
     "lucide-react": "^1.95.0",
@@ -26,7 +28,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@eslint/js": "^9.39.5",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@firebase/rules-unit-testing": "^6.0.0",
     "@tailwindcss/vite": "^4.3.5",
