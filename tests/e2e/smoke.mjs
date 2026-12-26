@@ -72,6 +72,21 @@ await step('keyboard only: skip link, visible focus, menu and forms', async () =
   await visitor.keyboard.press('Enter');
   await visitor.getByText('We are praying with you').waitFor();
 });
+await step('home page slides: coming up and life at church', async () => {
+  await go(visitor, '/', 'Coming up');
+  const coming = visitor.getByRole('region', { name: 'Coming up at church' });
+  await coming.waitFor();
+  const slide = (c, n) => c.locator('figure[aria-roledescription="slide"]').nth(n);
+  if ((await coming.locator('figure[aria-roledescription="slide"]').count()) < 2) throw new Error('expected the programme graphic and the event poster');
+  if ((await slide(coming, 0).getAttribute('aria-hidden')) !== 'false') throw new Error('first slide should be showing');
+  await coming.getByRole('button', { name: 'Next slide' }).click();
+  if ((await slide(coming, 1).getAttribute('aria-hidden')) !== 'false') throw new Error('Next did not move to the second slide');
+  await coming.getByRole('button', { name: /Pause automatic slides/ }).click();
+  const life = visitor.getByRole('region', { name: 'Photographs from church life' });
+  await life.waitFor();
+  await life.getByRole('button', { name: 'Show slide 2' }).click();
+  if ((await slide(life, 1).getAttribute('aria-hidden')) !== 'false') throw new Error('slide dots did not work');
+});
 await step('accessibility scan of public pages', async () => {
   for (const [path, text] of [['/', 'Demo Church'], ['/about', 'To make heaven'], ['/visit', 'Visitor registration'], ['/events', 'Demo Convention'], ['/ministries', 'Media (demo)'], ['/contact', 'Contact us'], ['/login', 'Sign in'], ['/privacy', 'What is made public']]) await accessible(visitor, path, text);
 });

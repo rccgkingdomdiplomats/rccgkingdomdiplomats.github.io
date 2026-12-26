@@ -6,6 +6,7 @@ import type { AuthUser, Backend, ListOptions, Row, Where } from '@/services/type
 
 const org = 'kingdom-diplomats';
 const b = { organizationId: org, branchId: 'main' };
+const art = (label: string, colour: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='450'><rect width='800' height='450' fill='${colour}'/><text x='400' y='235' font-size='48' fill='white' text-anchor='middle' font-family='sans-serif'>${label}</text></svg>`)}`;
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
 const db: Record<string, Record<string, any>> = {
   users: {
@@ -23,7 +24,12 @@ const db: Record<string, Record<string, any>> = {
   departments: { d1: { ...b, name: 'Media (demo)', description: 'Demonstration department', public: true, status: 'active' } },
   departmentMemberships: { d1_m2: { ...b, departmentId: 'd1', memberId: 'm2', userId: 'member', memberName: 'Demo Member', role: 'head', status: 'active', joinedAt: day } },
   services: { s1: { ...b, name: 'Sunday Service (demo)', recurrence: 'weekly', weekday: '0', startTime: '08:00', published: true, status: 'active' } },
-  events: { e1: { ...b, title: 'Demo Convention', date: day, venue: 'Main hall', published: true, registrationOpen: true, status: 'active' } },
+  events: { e1: { ...b, title: 'Demo Convention', date: day, venue: 'Main hall', published: true, registrationOpen: true, status: 'active', posterUrl: art('Demo Convention', '#3a2a93') } },
+  serviceAssignments: { p1: { ...b, serviceId: 's1', serviceName: 'Sunday Service', date: day, theme: 'Demo Sunday theme', preacher: 'Demo Preacher', published: true, flyerUrl: art('Sunday programme', '#5846bf') } },
+  mediaAssets: {
+    m1: { ...b, title: 'Demo worship photo', url: art('Worship', '#2d2562'), approved: true, homepage: true, createdAt: { seconds: 2 } },
+    m2: { ...b, title: 'Demo fellowship photo', url: art('Fellowship', '#82620f'), approved: true, homepage: true, createdAt: { seconds: 1 } },
+  },
   announcements: { a1: { ...b, title: 'Demo announcement', body: 'This is demonstration text.', audience: 'public', published: true, publishDate: day } },
   visitors: { v1: { ...b, fullName: 'Demo Visitor', phone: '0800 111 1111', visitDate: day, status: 'new', assignedTo: '', consent: true, createdAt: new Date() } },
   financialAccounts: {

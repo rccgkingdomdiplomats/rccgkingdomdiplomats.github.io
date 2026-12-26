@@ -4,6 +4,7 @@ import { useChurch } from '@/app/auth';
 import { useSeo } from '@/app/seo';
 import { Crest } from './PublicLayout';
 import { emailChurch } from '@/services/notify';
+import { Carousel, type Slide } from '@/components/Carousel';
 import { backend } from '@/services/backend';
 import { orgWhere, useDoc, useList } from '@/services/data';
 import { env } from '@/config/env';
@@ -130,6 +131,7 @@ export function Home() {
   const church = useChurch();
   useSeo();
   const ministries = useList('departments', { where: PUBLIC });
+  const photos = useList('mediaAssets', { where: [...orgWhere, ['approved', '==', true], ['homepage', '==', true]] });
   const events = useUpcomingEvents();
   const news = useNews();
   const services = usePublished('services');
@@ -139,6 +141,20 @@ export function Home() {
   const programme = usePublished('serviceAssignments');
   const latest = [...sermons.rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
   const nextProgramme = programme.rows.filter((p) => p.date >= today()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const upcomingGraphics: (Slide & { on: string })[] = [
+    ...programme.rows.filter((p) => p.flyerUrl && p.date >= today()).map((p) => ({
+      id: `p-${p.id}`, on: p.date, image: p.flyerUrl as string, alt: `Programme graphic: ${p.theme || p.serviceName}, ${formatDate(p.date)}`,
+      caption: <div><p className="text-sm font-semibold text-(--gold)">{formatDate(p.date)}</p><p className="display text-2xl sm:text-3xl">{p.theme || p.serviceName}</p>
+        {p.preacher && <p className="text-sm text-slate-200">Preacher: {p.preacher}</p>}<Link className="mt-2 inline-block text-sm font-semibold underline underline-offset-4" to="/services">Service times</Link></div>,
+    })),
+    ...events.rows.filter((e) => e.posterUrl && e.status !== 'cancelled').map((e) => ({
+      id: `e-${e.id}`, on: e.date, image: e.posterUrl as string, alt: `Poster: ${e.title}, ${formatDate(e.date)}`,
+      caption: <div><p className="text-sm font-semibold text-(--gold)">{formatDate(e.date)}{e.startTime ? `, ${e.startTime}` : ''}</p><p className="display text-2xl sm:text-3xl">{e.title}</p>
+        {e.venue && <p className="text-sm text-slate-200">{e.venue}</p>}<Link className="mt-2 inline-block text-sm font-semibold underline underline-offset-4" to={`/events/${e.id}`}>{e.registrationOpen ? 'Details and registration' : 'View details'}</Link></div>,
+    })),
+  ].sort((a, b) => a.on.localeCompare(b.on)).slice(0, 8);
+  const lifeSlides: Slide[] = [...photos.rows].sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)).slice(0, 12)
+    .map((m) => ({ id: m.id, image: m.url, alt: m.title, caption: <p className="display text-xl">{m.title}</p> }));
   const weekly = services.rows.filter((s) => s.status !== 'archived' && (s.recurrence === 'weekly' || s.date >= today()));
   const next = weekly.map((s) => ({ s, on: nextMeeting(s) })).filter((x) => x.on).sort((a, b) => a.on!.localeCompare(b.on!))[0];
   return (
@@ -169,6 +185,11 @@ export function Home() {
         </dl>
       </div>
 
+      {upcomingGraphics.length > 0 && (
+        <section className="mx-auto max-w-5xl px-4 pt-14" aria-labelledby="coming-up"><h2 id="coming-up" className="section-title mb-4">Coming up</h2>
+          <Carousel slides={upcomingGraphics} label="Coming up at church" fit="contain" interval={7000} /></section>
+      )}
+
       {nextProgramme && (
         <div className="border-b border-(--line) bg-(--paper)"><div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-6 gap-y-1 px-4 py-4">
           <p className="font-semibold text-(--accent)">{formatDate(nextProgramme.date)}</p>
@@ -182,6 +203,12 @@ export function Home() {
           <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-slate-700">{church.about.length > 420 ? `${church.about.slice(0, 420).trimEnd()}…` : church.about}</p>
           <Link className="btn btn-secondary mt-5" to="/about">Read more about us</Link>
         </Band>
+      )}
+
+      {lifeSlides.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-14" aria-labelledby="life"><h2 id="life" className="section-title mb-4">Life at church</h2>
+          <Carousel slides={lifeSlides} label="Photographs from church life" />
+        </section>
       )}
 
       <Band title="When we gather" to="/services">

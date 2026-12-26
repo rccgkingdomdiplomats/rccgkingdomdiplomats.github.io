@@ -59,6 +59,7 @@ export function Media() {
   const branches = useBranches();
   const q = useList('mediaAssets', { where: session.scope });
   const [title, setTitle] = useState('');
+  const [homepage, setHomepage] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const change = useAction(async ({ m, approved }: { m: Row; approved?: boolean }) => {
@@ -66,27 +67,31 @@ export function Media() {
     else await backend.update('mediaAssets', m.id, { approved });
     await audit(me, approved === undefined ? 'media.delete' : approved ? 'media.publish' : 'media.unpublish', m.id);
   });
-  const add = useAction(async (file: File) => {
+  const add = useAction(async (files: File[]) => {
     setBusy(true); setError(null);
     try {
-      const url = await uploadImage(file);
-      await backend.set('mediaAssets', backend.newId('mediaAssets'), {
-        organizationId: me.organizationId, branchId: session.branch || branches[0]?.id || env.branchId, title: title || file.name,
-        url, approved: false, uploadedBy: me.id, createdAt: backend.now(),
-      });
+      for (const file of files) {
+        const url = await uploadImage(file);
+        await backend.set('mediaAssets', backend.newId('mediaAssets'), {
+          organizationId: me.organizationId, branchId: session.branch || branches[0]?.id || env.branchId, title: (files.length === 1 && title) || file.name.replace(/\.[^.]+$/, ''),
+          url, approved: false, homepage, uploadedBy: me.id, createdAt: backend.now(),
+        });
+      }
       setTitle('');
     } catch (e) { setError(e); }
     setBusy(false);
   });
+  const slideFlag = useAction(async (m: Row) => { await backend.update('mediaAssets', m.id, { homepage: !m.homepage }); });
   return (
     <>
-      <PageHeader title="Public gallery" description="Public photographs only. Never upload identity documents or private records: anyone with an image link can open it." />
+      <PageHeader title="Public gallery" description="Photos from services and church life. Photos marked for the home page appear in the slides there once approved. Public photographs only. Never upload identity documents or private records: anyone with an image link can open it." />
       {session.can('media.manage') && (
         <Card className="mb-4">
           {!uploadsConfigured ? <p className="text-sm">Uploads are off until Cloudinary is configured (see the setup guide).</p> : (
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-sm">Caption<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-              <input type="file" aria-label="Choose image" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.[0] && add.mutate(e.target.files[0])} />
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={homepage} onChange={(e) => setHomepage(e.target.checked)} /> Show in the home page photo slides</label>
+              <input type="file" multiple aria-label="Choose images" accept="image/jpeg,image/png,image/webp" onChange={(e) => e.target.files?.length && add.mutate([...e.target.files])} />
               {busy && <Loading />}
             </div>
           )}
@@ -98,9 +103,10 @@ export function Media() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{q.rows.map((m) => (
           <Card key={m.id}>
             <img src={m.url} alt={m.title} className="aspect-video w-full rounded-lg object-cover" />
-            <p className="my-2 text-sm">{m.title} <Badge>{m.approved ? 'approved' : 'pending'}</Badge></p>
+            <p className="my-2 text-sm">{m.title} <Badge>{m.approved ? 'approved' : 'pending'}</Badge> {m.homepage && <Badge>home slides</Badge>}</p>
             <div className="flex gap-2">
               {session.can('communications.publish') && <Button variant="secondary" onClick={() => change.mutate({ m, approved: !m.approved })}>{m.approved ? 'Unpublish' : 'Approve'}</Button>}
+              {session.can('communications.publish') && <Button variant="ghost" onClick={() => slideFlag.mutate(m)}>{m.homepage ? 'Remove from home slides' : 'Add to home slides'}</Button>}
               <Button variant="ghost" onClick={() => confirm('Remove this image from the gallery?') && change.mutate({ m })}>Remove</Button>
             </div>
           </Card>))}
