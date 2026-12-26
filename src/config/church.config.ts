@@ -1,7 +1,7 @@
 /** Defaults used until an administrator saves settings in Admin -> Church settings. */
 export const churchDefaults = {
-  name: 'RCCG Kingdom Diplomats Zonal HQ',
-  fullName: 'The Redeemed Christian Church of God, Kingdom Diplomats Zonal HQ',
+  name: 'RCCG Kingdom Diplomats',
+  fullName: 'The Redeemed Christian Church of God, Kingdom Diplomats',
   tagline: 'Ambassadors of the Kingdom',
   logoUrl: `${import.meta.env.BASE_URL}kd-logo.jpg`,
   parentLogoUrl: `${import.meta.env.BASE_URL}rccg-logo.png`,

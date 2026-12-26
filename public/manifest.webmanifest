@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "RCCG Kingdom Diplomats Zonal HQ",
+  "name": "RCCG Kingdom Diplomats",
   "short_name": "Kingdom Diplomats",
-  "description": "Services, events and the church family portal of RCCG Kingdom Diplomats Zonal HQ.",
+  "description": "Services, events and the church family portal of RCCG Kingdom Diplomats.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

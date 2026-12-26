@@ -36,8 +36,12 @@ export function PortalLayout() {
   if (!session.active) {
     return (
       <div className="mx-auto max-w-md p-8"><Card>
-        <h1 className="mb-2 text-xl font-bold">{session.profile.status === 'pending' ? 'Awaiting approval' : 'Account not active'}</h1>
-        <p className="mb-4 text-sm">{session.profile.status === 'pending' ? 'An administrator will review your application. You will have access once it is approved.' : 'Please contact the church office.'}</p>
+        <h1 className="display mb-2 text-2xl">{{ pending: 'Awaiting approval', rejected: 'Application not approved', disabled: 'Account disabled' }[session.profile.status as string] ?? 'Account not active'}</h1>
+        <p className="mb-4 text-sm text-slate-700">{{
+          pending: 'An administrator will review your application. You will have access once it is approved. Use "Check again" after you hear from the church.',
+          rejected: 'Your application was not approved. If you think this is a mistake, please contact the church office.',
+          disabled: 'This account has been disabled. Please contact the church office to have it reviewed.',
+        }[session.profile.status as string] ?? 'Please contact the church office.'}</p>
         <div className="flex gap-2"><Button onClick={() => session.refresh()}>Check again</Button><Button variant="secondary" onClick={() => backend.signOut()}>Sign out</Button><Link className="btn btn-ghost" to="/">Website</Link></div>
       </Card></div>
     );

@@ -75,5 +75,8 @@ export function useChurch(): ChurchSettings {
   // Colours saved by the first version of the site are replaced by the current brand colours.
   if (merged.primaryColor === '#1e3a8a') merged.primaryColor = churchDefaults.primaryColor;
   if (merged.accentColor === '#b45309') merged.accentColor = churchDefaults.accentColor;
+  // The church name no longer includes "Zonal HQ"; fix any name saved before that change.
+  merged.name = merged.name.replace(/\s*Zonal HQ/i, '');
+  merged.fullName = merged.fullName.replace(/\s*Zonal HQ/i, '');
   return merged;
 }
