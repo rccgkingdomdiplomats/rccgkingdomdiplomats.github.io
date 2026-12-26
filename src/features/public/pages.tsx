@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useChurch } from '@/app/auth';
 import { Crest } from './PublicLayout';
+import { emailChurch } from '@/services/notify';
 import { backend } from '@/services/backend';
 import { orgWhere, useDoc, useList } from '@/services/data';
 import { env } from '@/config/env';
@@ -135,10 +136,11 @@ export function Home() {
   return (
     <>
       <section className="hero-ink" data-bg={church.heroImageUrl ? '' : undefined} style={church.heroImageUrl ? ({ '--hero-image': `url(${JSON.stringify(church.heroImageUrl)})` } as React.CSSProperties) : undefined}>
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:py-24 lg:grid-cols-[1.2fr_1fr]">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-24 pt-32 sm:pt-36 lg:grid-cols-[1.2fr_1fr]">
+          <span className="orb -left-10 top-40 size-72" aria-hidden /><span className="orb bottom-0 right-1/3 size-56" aria-hidden style={{ animationDelay: '-6s' }} />
           <div>
-            <h1 className="display text-5xl text-white sm:text-6xl lg:text-7xl">{church.name}</h1>
-            <p className="display mt-4 text-2xl font-normal italic text-(--gold) sm:text-3xl">{church.tagline}</p>
+            <h1 className="display text-4xl text-white sm:text-5xl lg:text-6xl">{church.name}</h1>
+            <p className="display mt-4 text-xl font-normal italic text-(--gold) sm:text-2xl">{church.tagline}</p>
             <p className="mt-5 max-w-md text-lg text-slate-200">{church.welcome}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
@@ -146,18 +148,18 @@ export function Home() {
             </div>
           </div>
           <div className="order-first mx-auto w-48 sm:w-60 lg:order-none lg:w-80">
-            <Crest src={church.logoUrl} className="aspect-square w-full" />
+            <Crest src={church.logoUrl} className="float-slow aspect-square w-full" />
           </div>
         </div>
-        <div className="border-t border-white/15 bg-black/30">
-          <dl className="mx-auto grid max-w-6xl divide-white/15 px-4 text-sm sm:grid-cols-3 sm:divide-x">
-            <div className="py-4 sm:pr-6"><dt className="text-slate-400">Next gathering</dt>
-              <dd className="mt-0.5 font-semibold text-white">{next ? `${WEEKDAYS[weekdayOf(next.on!)]} ${formatDate(next.on!).slice(0, 5)}, ${next.s.startTime || ''} ${next.s.name}` : 'Service times coming soon'}</dd></div>
-            <div className="py-4 sm:px-6"><dt className="text-slate-400">Where</dt><dd className="mt-0.5 font-semibold text-white">{next?.s.venue || church.address || 'Address coming soon'}</dd></div>
-            <div className="py-4 sm:pl-6"><dt className="text-slate-400">Questions</dt><dd className="mt-0.5 font-semibold text-white">{church.phone || church.email || <Link to="/contact">Contact us</Link>}</dd></div>
-          </dl>
-        </div>
       </section>
+      <div className="relative z-10 mx-auto -mt-12 max-w-6xl px-4">
+        <dl className="glass grid gap-px overflow-hidden rounded-2xl text-sm sm:grid-cols-3 sm:divide-x sm:divide-(--line)">
+          <div className="p-5"><dt className="text-slate-500">Next gathering</dt>
+            <dd className="mt-0.5 font-semibold">{next ? `${WEEKDAYS[weekdayOf(next.on!)]} ${formatDate(next.on!).slice(0, 5)}, ${next.s.startTime || ''} ${next.s.name}` : 'Service times coming soon'}</dd></div>
+          <div className="p-5"><dt className="text-slate-500">Where</dt><dd className="mt-0.5 font-semibold">{next?.s.venue || church.address || 'Address coming soon'}</dd></div>
+          <div className="p-5"><dt className="text-slate-500">Questions</dt><dd className="mt-0.5 font-semibold">{church.phone || church.email || <Link to="/contact">Contact us</Link>}</dd></div>
+        </dl>
+      </div>
 
       {nextProgramme && (
         <div className="border-b border-(--line) bg-(--paper)"><div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-6 gap-y-1 px-4 py-4">
@@ -321,12 +323,25 @@ export function Gallery() {
 
 export function Contact() {
   const c = useChurch();
+  const [sent, setSent] = useState(false);
   const whatsapp = c.whatsapp.replace(/\D/g, '');
   return (
     <Page title="Contact us">
       <Card className="max-w-xl">
         {[c.address, c.phone, c.email].some(Boolean) ? <><p>{c.address}</p>{c.phone && <p><a href={`tel:${c.phone}`}>{c.phone}</a></p>}{c.email && <p><a href={`mailto:${c.email}`}>{c.email}</a></p>}</> : <p>Contact details will be published soon.</p>}
         {whatsapp && <a className="btn btn-primary mt-3" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">Chat on WhatsApp</a>}
+      </Card>
+      <Card className="mt-6 max-w-xl">
+        <h2 className="mb-3 font-bold">Send us a message</h2>
+        {sent ? <Success>Thank you. Your message has been sent to the church team.</Success> : (
+          <Form submitLabel="Send message" fields={[
+            { name: 'name', label: 'Your name', required: true, max: 100 }, { name: 'phone', label: 'Phone number', type: 'tel', max: 30 },
+            { name: 'email', label: 'Email', type: 'email', max: 120 }, { name: 'message', label: 'Message', type: 'textarea', required: true, max: 2000 },
+          ]} onSubmit={async (v) => {
+            await emailChurch('New message from the website', { Name: v.name, Phone: v.phone, Email: v.email, Message: v.message }, v.email as string | undefined);
+            setSent(true);
+          }} />
+        )}
       </Card>
     </Page>
   );
@@ -339,7 +354,7 @@ export function Visit() {
   const branchField: Field = { name: 'branchId', label: 'Branch', type: 'select', required: true, default: branches.rows.length === 1 ? branches.rows[0].id : '', options: branches.rows.map((b) => [b.id, b.name] as [string, string]) };
   const fields: Field[] = [
     { name: 'fullName', label: 'Full name', required: true, max: 100 }, { name: 'phone', label: 'Phone number', type: 'tel', required: true, max: 30 },
-    { name: 'email', label: 'Email', type: 'email', max: 120 }, branchField,
+    { name: 'email', label: 'Email', type: 'email', max: 120 }, ...(branches.rows.length > 0 ? [branchField] : []),
     { name: 'visitDate', label: 'Visit date', type: 'date', required: true, default: today() },
     { name: 'serviceAttended', label: 'Service attended', max: 100 },
     { name: 'firstTime', label: 'This is my first visit', type: 'checkbox', default: true },
@@ -352,11 +367,18 @@ export function Visit() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <h2 className="mb-3 font-bold">Visitor registration</h2>
-          {done ? <Success>Thank you. Your details have been received.</Success> : !ready ? <Empty>Online registration is not open yet.</Empty> : (
+          {done ? <Success>Thank you. Your details have been received and the church team has been notified.</Success> : (
             <Form key={branches.rows.length} fields={fields} submitLabel="Send" onSubmit={async (v) => {
-              await backend.set('visitors', backend.newId('visitors'), {
-                ...v, organizationId: env.orgId, status: 'new', assignedTo: '', source: 'public', nextFollowUp: '', createdAt: backend.now(),
-              });
+              await emailChurch('New visitor: plan a visit', {
+                'Full name': v.fullName, Phone: v.phone, Email: v.email, 'Visit date': v.visitDate, 'Service attended': v.serviceAttended,
+                'First visit': v.firstTime, 'Preferred contact': v.contactMethod, Branch: branches.rows.find((b) => b.id === v.branchId)?.name,
+              }, v.email as string | undefined);
+              if (ready) {
+                // Also keep the record in the portal. The email has already gone, so a failure here must not hide that.
+                await backend.set('visitors', backend.newId('visitors'), {
+                  ...v, organizationId: env.orgId, status: 'new', assignedTo: '', source: 'public', nextFollowUp: '', createdAt: backend.now(),
+                }).catch(() => undefined);
+              }
               setDone(true);
             }} />
           )}

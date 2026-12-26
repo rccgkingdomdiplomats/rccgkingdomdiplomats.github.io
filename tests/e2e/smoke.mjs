@@ -14,6 +14,11 @@ const shots = process.env.SHOTS;
 async function session(user, viewport = { width: 1280, height: 900 }) {
   const context = await browser.newContext({ viewport });
   if (user) await context.addInitScript((u) => localStorage.setItem('fake-user', u), user);
+  // Never send real email from tests: answer FormSubmit locally and record what would have been sent.
+  await context.route('https://formsubmit.co/**', (route) => {
+    globalThis.__emails = [...(globalThis.__emails ?? []), JSON.parse(route.request().postData() ?? '{}')];
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: 'true' }) });
+  });
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`${page.url()}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`${page.url()}: ${m.text()}`));
@@ -42,6 +47,17 @@ await step('visitor registration', async () => {
   await form.getByLabel(/I agree/).check();
   await form.getByRole('button', { name: 'Send' }).click();
   await visitor.getByText('Your details have been received').waitFor();
+  const sent = globalThis.__emails?.at(-1);
+  if (!sent || sent._cc !== 'babatundeawoyemi91@gmail.com' || sent['Full name'] !== 'Test Person') throw new Error('visit form did not email the church with the backup copied');
+});
+await step('contact message', async () => {
+  await go(visitor, '/contact', 'Send us a message');
+  const form = visitor.locator('form').first();
+  await form.locator('[name=name]').fill('Test Person');
+  await form.locator('[name=message]').fill('Hello church');
+  await form.getByRole('button', { name: 'Send message' }).click();
+  await visitor.getByText('has been sent to the church team').waitFor();
+  if (globalThis.__emails?.at(-1)?.Message !== 'Hello church') throw new Error('contact form did not email the church');
 });
 await step('event registration', async () => {
   await go(visitor, '/events/e1', 'Register');
