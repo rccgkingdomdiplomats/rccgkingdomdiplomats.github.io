@@ -3,6 +3,7 @@ import { RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SessionProvider, useChurch } from './auth';
 import { router } from './router';
+import { PwaPrompts } from '@/components/Pwa';
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false, refetchOnWindowFocus: false } } });
 
@@ -23,7 +24,7 @@ function Theme() {
     document.documentElement.style.setProperty('--primary', church.primaryColor);
     document.documentElement.style.setProperty('--accent', church.accentColor);
   }, [church.name, church.primaryColor, church.accentColor]);
-  return <RouterProvider router={router} />;
+  return <><RouterProvider router={router} /><PwaPrompts /></>;
 }
 
 export function App() {

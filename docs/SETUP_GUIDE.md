@@ -116,3 +116,9 @@ See [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
 ## Part J - Firebase Hosting instead of GitHub Pages
 
 `npm run build`, then `npx firebase-tools deploy --only hosting --project YOUR_PROJECT_ID`. Free tier includes 10 GB storage and 360 MB/day transfer. Add your domain in Hosting -> Add custom domain.
+
+## Part K - Install on a phone, and automatic security updates
+
+- **Android (Chrome):** open the website, wait a few seconds and tap **Install** in the banner (or menu -> *Install app*). **iPhone (Safari only):** tap Share -> **Add to Home Screen**. Turn on airplane mode and open the app: it shows a friendly offline page, and pages you already opened still load. Signed-in data needs a connection.
+- When a new version is published a "New version available - Refresh" notice appears.
+- **Dependabot** opens weekly pull requests to update libraries, and **CodeQL** scans the code. In GitHub: Settings -> *Code security* -> turn on *Dependabot alerts*, *Secret scanning* and *Push protection*. Merge Dependabot pull requests only when the checks show a green tick.
