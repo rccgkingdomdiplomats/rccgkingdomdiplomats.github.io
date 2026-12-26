@@ -16,11 +16,13 @@ import { Button, Card, Loading } from '@/components/ui';
 
 type Item = [to: string, label: string, permission?: string];
 export const NAV: [string, Item[]][] = [
-  ['Me', [['', 'Dashboard'], ['profile', 'My profile'], ['tasks', 'My tasks'], ['followups', 'My follow-ups'], ['departments', 'My departments'], ['messages', 'Messages'], ['notifications', 'Notifications'], ['checkin', 'Self check-in']]],
-  ['People', [['members', 'Members', 'members.view'], ['visitors', 'Visitors', 'visitors.view'], ['accounts', 'Accounts', 'users.manage'], ['birthdays', 'Birthdays', 'members.view'], ['corrections', 'Corrections', 'members.update'], ['pastoral', 'Pastoral care', 'pastoral.view'], ['prayers', 'Prayer requests', 'pastoral.view']]],
-  ['Operations', [['services', 'Services', 'services.manage'], ['programme', 'Programme', 'services.manage'], ['events', 'Events', 'events.manage'], ['registrations', 'Registrations', 'events.manage'], ['attendance', 'Attendance', 'attendance.view'], ['manage-departments', 'Departments', 'departments.manage'], ['meetings', 'Meetings', 'meetings.manage'], ['all-tasks', 'All tasks', 'tasks.manage']]],
-  ['Content', [['announcements', 'Announcements', 'communications.publish'], ['sermons', 'Sermons', 'communications.publish'], ['media', 'Gallery', 'media.manage'], ['settings', 'Church settings', 'settings.manage']]],
-  ['Administration', [['finance', 'Finance', 'finance.view'], ['branches', 'Branches', 'branches.manage'], ['roles', 'Roles', 'users.manage'], ['reports', 'Reported messages', 'users.manage'], ['audit', 'Audit log', 'audit.view']]],
+  ['Overview', [['', 'Dashboard']]],
+  ['My space', [['profile', 'My profile'], ['tasks', 'My tasks'], ['followups', 'My follow-ups'], ['departments', 'My departments'], ['messages', 'Messages'], ['notifications', 'Notifications'], ['checkin', 'Self check-in']]],
+  ['People', [['members', 'Members', 'members.view'], ['accounts', 'Accounts', 'users.manage'], ['visitors', 'Visitors', 'visitors.view'], ['corrections', 'Corrections', 'members.update'], ['pastoral', 'Pastoral care', 'pastoral.view'], ['prayers', 'Prayer requests', 'pastoral.view']]],
+  ['Church operations', [['attendance', 'Attendance', 'attendance.view'], ['services', 'Services', 'services.manage'], ['programme', 'Programme', 'services.manage'], ['events', 'Events', 'events.manage'], ['registrations', 'Registrations', 'events.manage'], ['branches', 'Branches', 'branches.manage'], ['manage-departments', 'Departments', 'departments.manage']]],
+  ['Communication', [['announcements', 'Announcements', 'communications.publish'], ['sermons', 'Sermons', 'communications.publish'], ['media', 'Gallery', 'media.manage'], ['birthdays', 'Celebrations', 'members.view']]],
+  ['Administration', [['meetings', 'Meetings', 'meetings.manage'], ['all-tasks', 'All tasks', 'tasks.manage'], ['roles', 'Roles', 'users.manage'], ['reports', 'Reported messages', 'users.manage'], ['settings', 'Church settings', 'settings.manage'], ['audit', 'Audit log', 'audit.view']]],
+  ['Finance', [['finance', 'Finance', 'finance.view']]],
 ];
 
 export function PortalLayout() {

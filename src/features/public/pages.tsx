@@ -57,15 +57,19 @@ function Listing({ q, empty, children }: { q: { isLoading: boolean; error: unkno
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const EventCard = (e: Row) => (
-  <Link key={e.id} to={`/events/${e.id}`} className="group grid grid-cols-[4.5rem_1fr_auto] items-center gap-4 py-4 sm:grid-cols-[5.5rem_1fr_auto]">
+  <Link key={e.id} to={`/events/${e.id}`} className="group grid grid-cols-[4.5rem_1fr] items-center gap-4 py-4 sm:grid-cols-[5.5rem_1fr_auto]">
     <div className="text-center leading-none">
       <p className="display text-4xl text-(--primary)">{e.date?.slice(8, 10)}</p>
       <p className="mt-1 text-sm font-semibold text-(--accent)">{MONTHS[Number(e.date?.slice(5, 7)) - 1]} {e.date?.slice(0, 4)}</p>
     </div>
-    <div className="min-w-0">
-      <h3 className="text-lg font-semibold group-hover:underline">{e.title}</h3>
-      <p className="text-sm text-slate-600">{[e.startTime, e.venue].filter(Boolean).join(' at ')}</p>
-      {e.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
+    <div className="flex min-w-0 items-center gap-4">
+      {e.posterUrl && <img src={e.posterUrl} alt="" loading="lazy" className="hidden size-20 shrink-0 rounded-xl object-cover sm:block" />}
+      <div className="min-w-0">
+        <h3 className="text-lg font-semibold group-hover:underline">{e.title}</h3>
+        <p className="text-sm text-slate-600">{[e.startTime, e.venue].filter(Boolean).join(' at ')}</p>
+        {e.description && <p className="mt-1 line-clamp-2 max-w-prose text-sm text-slate-600">{e.description}</p>}
+        {e.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
+      </div>
     </div>
     {e.registrationOpen && e.status !== 'cancelled' && <span className="btn btn-secondary hidden sm:inline-flex">Register</span>}
   </Link>
@@ -272,8 +276,24 @@ export function About() {
 
 export function Branches() {
   const q = useList('branches', { where: PUBLIC });
-  return <Page title="Our branches"><Listing q={q} empty="Branch details will be published soon.">{(b) => (
-    <Card key={b.id}><h2 className="font-semibold">{b.name}</h2><p className="text-sm">{b.address}</p><p className="text-sm">{b.phone}</p></Card>)}</Listing></Page>;
+  const services = usePublished('services');
+  return (
+    <Page title="Our branches" intro="Find the branch nearest you.">
+      <Listing q={q} empty="Branch details will be published soon.">{(b) => {
+        const mine = services.rows.filter((s) => s.branchId === b.id && s.status !== 'archived' && (s.recurrence === 'weekly' || s.date >= today()));
+        return (
+          <Card key={b.id}>
+            <h2 className="display text-2xl">{b.name}</h2>
+            {b.address && <p className="mt-1 text-slate-700">{b.address}</p>}
+            {mine.length > 0 && <ul className="mt-3 space-y-1 text-sm">{mine.map((s) => <li key={s.id}><b>{s.recurrence === 'weekly' ? WEEKDAYS[Number(s.weekday)] : formatDate(s.date)}</b> {s.startTime} {s.name}</li>)}</ul>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {b.address && <a className="btn btn-secondary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`} target="_blank" rel="noreferrer">Get directions</a>}
+              {b.phone && <a className="btn btn-secondary" href={`tel:${b.phone}`}>Call {b.phone}</a>}
+            </div>
+          </Card>);
+      }}</Listing>
+    </Page>
+  );
 }
 
 export function Ministries() {
@@ -310,15 +330,21 @@ export function Services() {
   );
 }
 
-export function Events() {
+export function Events({ initial = 'list' }: { initial?: 'list' | 'calendar' }) {
   const q = useUpcomingEvents();
   const all = usePublished('events');
-  const [view, setView] = useState<'list' | 'calendar'>('list');
+  const [view, setView] = useState<'list' | 'calendar'>(initial);
+  const now = today();
+  const past = all.rows.filter((e) => (e.endDate || e.date) < now).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   return (
-    <Page title="Events and programmes">
+    <Page title={initial === 'calendar' ? 'Church calendar' : 'Events and programmes'}>
       <Button variant="secondary" className="mb-4" onClick={() => setView(view === 'list' ? 'calendar' : 'list')}>{view === 'list' ? 'Calendar view' : 'List view'}</Button>
-      {view === 'list' ? <Listing q={q} empty="No upcoming events yet.">{EventCard}</Listing>
-        : <Calendar items={all.rows.map((e) => ({ date: e.date, label: e.title, to: `/events/${e.id}` }))} />}
+      {view === 'list' ? (
+        <>
+          <Listing q={q} empty="No upcoming events yet.">{EventCard}</Listing>
+          {past.length > 0 && <div className="mt-12 opacity-80"><h2 className="display mb-2 text-2xl">Past events</h2><div className="ledger">{past.map(EventCard)}</div></div>}
+        </>
+      ) : <Calendar items={all.rows.map((e) => ({ date: e.date, label: e.title, to: `/events/${e.id}` }))} />}
     </Page>
   );
 }
@@ -335,10 +361,15 @@ export function EventDetail() {
   ];
   return (
     <Page title={event.title} intro={`${formatDate(event.date)} ${event.startTime ?? ''} · ${event.venue ?? ''}`}>
-      {event.posterUrl && <img src={event.posterUrl} alt="" className="mb-4 max-h-96 rounded-xl" />}
+      {event.status === 'cancelled' && <p role="status" className="mb-4 rounded-lg bg-red-50 p-3 font-semibold text-red-800">This event has been cancelled.</p>}
+      {event.status !== 'cancelled' && (event.endDate || event.date) < today() && <p role="status" className="mb-4 rounded-lg bg-slate-100 p-3 font-semibold text-slate-700">This event has ended.</p>}
+      {event.posterUrl && <img src={event.posterUrl} alt={`Poster for ${event.title}`} className="mb-4 max-h-96 rounded-xl" />}
       <p className="mb-4 max-w-3xl whitespace-pre-line">{event.description}</p>
-      <ShareButtons title={event.title} path={`/events/${event.id}`} />
-      {event.registrationOpen && event.status !== 'cancelled' && (
+      <div className="flex flex-wrap items-center gap-3">
+        {event.venue && <a className="btn btn-secondary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue)}`} target="_blank" rel="noreferrer">Get directions</a>}
+        <ShareButtons title={event.title} path={`/events/${event.id}`} />
+      </div>
+      {event.registrationOpen && event.status !== 'cancelled' && (event.endDate || event.date) >= today() && (
         <Card className="mt-6 max-w-xl">
           <h2 className="mb-3 font-bold">Register</h2>
           {done ? <Success>You are registered. We look forward to seeing you.</Success> : (

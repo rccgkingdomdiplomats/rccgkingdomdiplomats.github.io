@@ -4,7 +4,7 @@ import { Menu, X } from 'lucide-react';
 import { useChurch, useSession } from '@/app/auth';
 
 const MAIN: [string, string][] = [['/about', 'About'], ['/ministries', 'Ministries'], ['/services', 'Services'], ['/events', 'Events'], ['/messages', 'Messages'], ['/announcements', 'News'], ['/contact', 'Contact']];
-const MORE: [string, string][] = [['/branches', 'Branches'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/prayer', 'Prayer requests'], ['/visit', 'Plan a visit']];
+const MORE: [string, string][] = [['/branches', 'Branches'], ['/calendar', 'Calendar'], ['/celebrations', 'Celebrations'], ['/gallery', 'Gallery'], ['/prayer', 'Prayer requests'], ['/visit', 'Plan a visit']];
 
 export function Crest({ src, className = '' }: { src?: string; className?: string }) {
   return src ? <img src={src} alt="" className={`seal object-cover ${className}`} /> : null;
