@@ -9,6 +9,7 @@ import { useBranches } from '@/components/Resource';
 import { Badge, Button, Empty, ErrorNote, Loading, Modal, PageHeader, Table, Tabs } from '@/components/ui';
 import type { Row } from '@/services/types';
 import { memberNumber } from './configs';
+import { ApplicationDetails, applicationToMember } from '@/features/auth/application';
 
 const ALL_PERMISSIONS = [...new Set(Object.values(permissions.roles).flat())].filter((p) => p !== '*').sort();
 
@@ -29,7 +30,7 @@ export function Users() {
       memberId = backend.newId('members');
       await backend.set('members', memberId, {
         organizationId: user.organizationId, branchId: v.branchId, fullName: user.displayName, email: user.email, phone: user.phone ?? '',
-        memberNumber: memberNumber(), category: 'member', status: 'active', userId: user.id, createdBy: me.id, createdAt: backend.now(),
+        ...applicationToMember(user.application), memberNumber: memberNumber(), category: 'member', status: 'active', userId: user.id, createdBy: me.id, createdAt: backend.now(),
       });
     } else if (memberId && memberId !== user.memberId) {
       await backend.update('members', memberId, { userId: user.id });
@@ -49,6 +50,12 @@ export function Users() {
     setEditing(null);
   });
 
+  const remove = useAction(async (u: Row) => {
+    if (!confirm(`Delete the application from ${u.displayName}? Their sign-in itself stays in Firebase Authentication until you remove it there. This cannot be undone.`)) return;
+    await backend.remove('users', u.id);
+    await audit(me, 'users.delete_application', u.id);
+  });
+
   const fields = (u: Row): Field[] => [
     { name: 'status', label: 'Account status', type: 'select', required: true, options: ['pending', 'active', 'rejected', 'disabled'], default: u.status === 'pending' ? 'active' : u.status },
     { name: 'role', label: 'Role', type: 'select', required: true, options: roles.map((r) => [r, roleLabel(r)] as [string, string]), default: u.role === 'visitor' ? 'member' : u.role },
@@ -65,15 +72,17 @@ export function Users() {
     <>
       <PageHeader title="Accounts and approvals" description="Approve applications and assign roles. Owners can only be appointed in the Firebase console." />
       <Tabs value={tab} onChange={setTab} tabs={[['pending', 'Awaiting approval'], ['active', 'Active'], ['rejected', 'Rejected'], ['disabled', 'Disabled']]} />
-      <ErrorNote error={users.error} />
+      <ErrorNote error={users.error ?? remove.error} />
       {users.isLoading ? <Loading /> : users.rows.length === 0 ? <Empty>No accounts here.</Empty> : (
         <Table head={['Name', 'Email', 'Phone', 'Role', '']} rows={users.rows.map((u) => ({
           key: u.id, cells: [u.displayName, u.email, u.phone || '—', <Badge>{u.role}</Badge>,
-            manageable(u) && session.can('users.manage') ? <Button variant="secondary" onClick={() => setEditing(u)}>Review</Button> : null],
+            manageable(u) && session.can('users.manage') ? <span className="flex gap-1"><Button variant="secondary" onClick={() => setEditing(u)}>Review</Button>
+              {['pending', 'rejected'].includes(u.status) && u.role === 'visitor' && <Button variant="ghost" onClick={() => remove.mutate(u)}>Delete</Button>}</span> : null],
         }))} />
       )}
       {editing && (
         <Modal title={`Review ${editing.displayName}`} onClose={() => setEditing(null)}>
+          <ApplicationDetails user={editing} />
           <Form key={members.rows.length} fields={fields(editing)} initial={{ branchId: editing.branchId, branchIds: editing.branchIds ?? [], grants: editing.grants ?? [] }}
             onSubmit={(v) => save.mutateAsync({ user: editing, v })} />
         </Modal>

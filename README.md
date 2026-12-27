@@ -1,4 +1,4 @@
-# RCCG Kingdom Diplomats Zonal HQ - Church Management Platform
+# RCCG Kingdom Diplomats - Church Management Platform
 
 Public church website plus a members' and administrators' portal, built with React, TypeScript, Vite, Tailwind, Firebase (Authentication + Firestore) and optional Cloudinary for public images. It runs on free tiers: GitHub Pages, Firebase Spark.
 

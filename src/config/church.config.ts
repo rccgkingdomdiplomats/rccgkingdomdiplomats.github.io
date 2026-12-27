@@ -1,7 +1,7 @@
 /** Defaults used until an administrator saves settings in Admin -> Church settings. */
 export const churchDefaults = {
-  name: 'RCCG Kingdom Diplomats Zonal HQ',
-  fullName: 'The Redeemed Christian Church of God, Kingdom Diplomats Zonal HQ',
+  name: 'The Redeemed Christian Church of God, Kingdom Diplomats',
+  fullName: 'The Redeemed Christian Church of God, Kingdom Diplomats',
   tagline: 'Ambassadors of the Kingdom',
   logoUrl: `${import.meta.env.BASE_URL}kd-logo.jpg`,
   parentLogoUrl: `${import.meta.env.BASE_URL}rccg-logo.png`,
@@ -13,6 +13,20 @@ export const churchDefaults = {
   vision: '',
   mission: '',
   leadership: '',
+  history: '',
+  coreValues: '',
+  beliefs: '',
+  whatToExpect: '',
+  // The official RCCG "Mission & Vision" (rccg.org). Replace it in Church settings if the church words it differently.
+  missionVision: [
+    'To make heaven.',
+    'To take as many people with us.',
+    'To have a member of RCCG in every family of all nations.',
+    'To accomplish No. 1 above, holiness will be our lifestyle.',
+    'To accomplish No. 2 and 3 above, we will plant churches within five minutes walking distance in every city and town of developing countries and within five minutes driving distance in every city and town of developed countries.',
+    'We will pursue these objectives until every Nation in the world is reached for the Lord Jesus Christ.',
+  ].join('\n'),
+  privacyNotice: '',
   address: '',
   phone: '',
   email: '',

@@ -48,3 +48,31 @@ Receipts: *Receipt* on a posted entry, then Print.
 
 ## Who can do what (summary)
 Owner: everything, including settings, roles, audit. General/super administrator: people, structure, content (not finance or pastoral). Branch administrator: the same, for their branch only. Pastors: pastoral care and viewing people. Finance roles: finance only. Department heads: their department only. Members: their own profile, departments, tasks, messages.
+
+## Home page slides (photos and programme graphics)
+
+**"Life at church" photo slides**
+1. Portal → Communication → **Gallery**. Tick "Show in the home page photo slides", then choose one or many photos (you can select several at once) and upload.
+2. Photos start as **pending**. Someone with publishing permission clicks **Approve**. Only approved photos appear on the website.
+3. To take a photo out of the home slides but keep it in the gallery, use **Remove from home slides**. The newest 12 photos are shown.
+
+**"Coming up" programme and event graphics**
+- **Sunday programme graphic:** Portal → Church operations → **Programme**. Create or edit the programme for the date, upload your graphic in **Programme graphic**, and tick **Publish**. It shows on the home page until that date has passed.
+- **Event graphic:** Portal → Church operations → **Events**. Upload the **Public poster** and publish the event. It shows in the same slides until the event date.
+- The slides are ordered by date, so the next programme or event comes first. The graphic is shown whole, with the title, date and preacher or venue underneath as text.
+
+Use clear images (JPEG, PNG or WebP). Slides move by themselves every few seconds, stop when someone points at them, and have Pause, Previous and Next buttons. They do not move on devices set to reduce motion.
+
+## Registration details and deleting records
+
+**What applicants can add.** The Create account form asks for full name, phone, branch, preferred name, date of birth, gender, marital status, occupation, home address, baptism status and date, emergency contact and preferred way to be reached. Everything except name, email, password and consent is optional. While an application waits, the applicant can open "My application details" on the waiting screen and change any of it. Once you approve, they can no longer edit the application. Open **Accounts** to review it; when you create the member record, these details are copied onto it.
+
+**Deleting and clearing.** Owners, super admins and general admins hold the `records.delete` permission.
+- **Accounts:** a pending or rejected application can be deleted. The person's Firebase sign-in is not removed by this; remove it in the Firebase console (Authentication) if you want them fully gone.
+- **Members:** can be deleted only if no login is linked to them. For people who left, archiving is usually better.
+- **Visitors:** deleting a visitor also deletes their follow-up notes.
+- **Also deletable:** events, departments (ministries), prayer requests, pastoral records and correction requests, by the roles that manage them.
+- **Clearing a detail:** empty the field and save. Image fields have a "Remove picture" button.
+- Every deletion asks for confirmation and is recorded in the audit log.
+
+**You must publish the updated `firestore.rules`** (Firestore → Rules, or the "Publish database rules" workflow) before registration details and deleting work on the live site.

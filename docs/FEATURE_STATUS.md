@@ -41,3 +41,16 @@ Key: **Tested** = implemented and automatically tested. **Needs setup** = implem
 - Firestore security rules: 24 pass (Firebase emulator, GitHub Actions).
 - Browser tests: 13 pass against an in-memory fake backend (so they verify screens and flows, **not** real Firebase or rules).
 - Not done: manual testing with a real Firebase project, real devices, accessibility audit with a screen reader, load testing, an independent security review (one was started and could not finish).
+
+## Accessibility
+An automated axe scan (WCAG 2.x A and AA, serious and critical issues) runs in the browser tests on the main public pages and portal pages and currently passes. Automated scans find only part of the problems. A keyboard-only and screen-reader walkthrough on real devices has **not** been done.
+
+## Privacy page and consent
+The Privacy page describes what the forms collect and who sees it, from how the site actually works. It is not legal advice and does not claim compliance with any law. The church should add its own approved notice under Church settings and take professional advice (see SECURITY.md).
+
+## Added after the redesign brief
+- **Keyboard test:** an automated browser test now checks the skip link, visible focus on the first 14 Tab stops of the home page, the phone menu and a form, using only the keyboard. This is not a screen-reader test; a person using a real screen reader has still not tried the site.
+- **Backup check:** Church settings can compare a downloaded backup file with the data now in the app. It cannot restore data (posted finance entries can never be recreated from the app).
+- **Data protection review pack:** `docs/DATA_PROTECTION_REVIEW.md` describes the data held, who sees it and the open questions for a professional. It is not a legal review.
+- **Rosters:** leaders see how many people confirmed, declined or asked for a substitute, with a warning when action is needed; each person sees "My coming duties". Leaders are not sent a notification when someone declines, because the security rules only let leaders create notifications.
+- **Check-in desk:** larger rows and buttons for use on a phone or tablet, and a live "present" count.

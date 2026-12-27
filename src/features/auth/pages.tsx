@@ -1,4 +1,6 @@
+import { APPLICATION_FIELDS, cleanApplication } from './application';
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useSession } from '@/app/auth';
 import { backend } from '@/services/backend';
@@ -17,7 +19,7 @@ function GoogleButton() {
   const [error, setError] = useState<unknown>(null);
   return (
     <div className="mt-4">
-      <p className="mb-2 text-center text-xs text-slate-500">or</p>
+      <p className="mb-2 text-center text-xs text-slate-600">or</p>
       <Button variant="secondary" className="w-full" onClick={() => { setError(null); backend.signInWithGoogle().catch((e) => { if (e?.code !== 'auth/popup-closed-by-user') setError(e); }); }}>
         Continue with Google
       </Button>
@@ -56,6 +58,7 @@ export function Login() {
 
 export function Register() {
   const { user, profile, loading, refresh } = useSession();
+  const client = useQueryClient();
   const branches = useList('branches', { where: [...orgWhere, ['public', '==', true]] });
   if (!backend.configured) return <Box title="Create account"><NotConfigured /></Box>;
   if (loading) return <Loading />;
@@ -69,18 +72,24 @@ export function Register() {
       { name: 'email', label: 'Email', type: 'email', required: true },
       { name: 'password', label: 'Password', type: 'password', required: true, help: 'At least 8 characters.' },
     ] as Field[]),
+    ...APPLICATION_FIELDS,
     { name: 'consent', label: 'I agree that the church may hold my details to manage my membership.', type: 'checkbox', required: true },
   ];
   return (
     <Box title="Member account">
-      <p className="mb-4 text-sm text-slate-600">An administrator reviews every application before access is given.</p>
-      {!user && <><GoogleButton /><p className="my-3 text-center text-xs text-slate-500">or fill in the form</p></>}
+      <p className="mb-4 text-sm text-slate-600">Add as much as you are comfortable sharing. An administrator reviews every application, and sees these details, before access is given. You can still change them while you wait.</p>
+      {!user && <><GoogleButton /><p className="my-3 text-center text-xs text-slate-600">or fill in the form</p></>}
       <Form key={branches.rows.length} fields={fields} submitLabel="Apply" onSubmit={async (v) => {
         const account = user ?? await backend.signUp(v.email, v.password);
-        await backend.set('users', account.uid, {
+        const doc = {
           organizationId: env.orgId, email: account.email, displayName: v.displayName, phone: v.phone,
           branchId: v.branchId, status: 'pending', role: 'visitor', createdAt: backend.now(),
-        });
+          ...(Object.keys(cleanApplication(v)).length ? { application: cleanApplication(v) } : {}),
+        };
+        await backend.set('users', account.uid, doc);
+        // Signing up already started a profile lookup that found nothing; replace it so the waiting screen shows at once.
+        await client.cancelQueries({ queryKey: ['profile', account.uid] });
+        client.setQueryData(['profile', account.uid], { ...doc, id: account.uid });
         refresh();
       }} />
     </Box>

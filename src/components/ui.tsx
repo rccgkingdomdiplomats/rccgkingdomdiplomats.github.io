@@ -29,10 +29,10 @@ export function PageHeader({ title, description, children }: { title: string; de
 }
 
 export const Empty = ({ children }: { children: ReactNode }) =>
-  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">{children}</div>;
+  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-600">{children}</div>;
 
 export const Loading = () => (
-  <div role="status" className="flex items-center gap-2 p-8 text-slate-500"><Loader2 className="size-5 animate-spin" aria-hidden />Loading…</div>
+  <div role="status" className="flex items-center gap-2 p-8 text-slate-600"><Loader2 className="size-5 animate-spin" aria-hidden />Loading…</div>
 );
 
 export const ErrorNote = ({ error }: { error: unknown }) => error
@@ -72,7 +72,7 @@ export function Tabs({ tabs, value, onChange }: { tabs: [string, string][]; valu
     <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-slate-200">
       {tabs.map(([key, label]) => (
         <button key={key} role="tab" type="button" aria-selected={value === key} onClick={() => onChange(key)}
-          className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${value === key ? 'border-(--primary) text-(--primary)' : 'border-transparent text-slate-500'}`}>
+          className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${value === key ? 'border-(--primary) text-(--primary)' : 'border-transparent text-slate-600'}`}>
           {label}
         </button>
       ))}
@@ -111,7 +111,7 @@ export function ImageInput({ value, onChange, label, id }: { value: string; onCh
       )}
       {state.busy && <Loading />}
       <ErrorNote error={state.error} />
-      {(value.startsWith('https://') || value.startsWith('/')) && <img src={value} alt="" className="mt-2 max-h-28 rounded-lg" />}
+      {(value.startsWith('https://') || value.startsWith('/')) && <div className="mt-2 flex items-end gap-3"><img src={value} alt="" className="max-h-28 rounded-lg" /><button type="button" className="text-sm font-semibold text-red-800 underline" onClick={() => onChange('')}>Remove picture</button></div>}
     </div>
   );
 }

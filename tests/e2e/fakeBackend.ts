@@ -6,15 +6,16 @@ import type { AuthUser, Backend, ListOptions, Row, Where } from '@/services/type
 
 const org = 'kingdom-diplomats';
 const b = { organizationId: org, branchId: 'main' };
+const art = (label: string, colour: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='450'><rect width='800' height='450' fill='${colour}'/><text x='400' y='235' font-size='48' fill='white' text-anchor='middle' font-family='sans-serif'>${label}</text></svg>`)}`;
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
 const db: Record<string, Record<string, any>> = {
   users: {
     owner: { ...b, displayName: 'Demo Owner', email: 'owner@example.test', role: 'owner', status: 'active', branchIds: [], memberId: 'm1' },
     member: { ...b, displayName: 'Demo Member', email: 'member@example.test', role: 'member', status: 'active', branchIds: ['main'], memberId: 'm2' },
-    newbie: { ...b, displayName: 'Demo Applicant', email: 'new@example.test', role: 'visitor', status: 'pending' },
+    newbie: { ...b, displayName: 'Demo Applicant', email: 'new@example.test', role: 'visitor', status: 'pending', application: { address: '12 Test Street', dob: '1990-05-04', emergencyContact: 'Ade 08030000000' } },
   },
   organizations: { [org]: { organizationId: org, name: 'Demo Church' } },
-  publicSite: { [org]: { organizationId: org, name: 'Demo Church', vision: 'Demonstration vision.' } },
+  publicSite: { [org]: { organizationId: org, name: 'Demo Church' } },
   branches: { main: { organizationId: org, name: 'Main Branch', public: true, address: 'Demo address' } },
   members: {
     m1: { ...b, fullName: 'Demo Owner', memberNumber: 'KD-000001', status: 'active', category: 'member', userId: 'owner', dob: '1990-12-20', publishBirthday: true },
@@ -23,7 +24,12 @@ const db: Record<string, Record<string, any>> = {
   departments: { d1: { ...b, name: 'Media (demo)', description: 'Demonstration department', public: true, status: 'active' } },
   departmentMemberships: { d1_m2: { ...b, departmentId: 'd1', memberId: 'm2', userId: 'member', memberName: 'Demo Member', role: 'head', status: 'active', joinedAt: day } },
   services: { s1: { ...b, name: 'Sunday Service (demo)', recurrence: 'weekly', weekday: '0', startTime: '08:00', published: true, status: 'active' } },
-  events: { e1: { ...b, title: 'Demo Convention', date: day, venue: 'Main hall', published: true, registrationOpen: true, status: 'active' } },
+  events: { e1: { ...b, title: 'Demo Convention', date: day, venue: 'Main hall', published: true, registrationOpen: true, status: 'active', posterUrl: art('Demo Convention', '#3a2a93') } },
+  serviceAssignments: { p1: { ...b, serviceId: 's1', serviceName: 'Sunday Service', date: day, theme: 'Demo Sunday theme', preacher: 'Demo Preacher', published: true, flyerUrl: art('Sunday programme', '#5846bf') } },
+  mediaAssets: {
+    m1: { ...b, title: 'Demo worship photo', url: art('Worship', '#2d2562'), approved: true, homepage: true, createdAt: { seconds: 2 } },
+    m2: { ...b, title: 'Demo fellowship photo', url: art('Fellowship', '#82620f'), approved: true, homepage: true, createdAt: { seconds: 1 } },
+  },
   announcements: { a1: { ...b, title: 'Demo announcement', body: 'This is demonstration text.', audience: 'public', published: true, publishDate: day } },
   visitors: { v1: { ...b, fullName: 'Demo Visitor', phone: '0800 111 1111', visitDate: day, status: 'new', assignedTo: '', consent: true, createdAt: new Date() } },
   financialAccounts: {
@@ -52,7 +58,7 @@ export const backend: Backend = {
   onAuth: (cb) => { notifyAuth = cb; cb(current()); return () => undefined; },
   signIn: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); notifyAuth(current()); },
   signInWithGoogle: async () => { localStorage.setItem('fake-user', 'member'); notifyAuth(current()); },
-  signUp: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); return current()!; },
+  signUp: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); const u = current()!; notifyAuth(u); return u; },
   signOut: async () => { localStorage.removeItem('fake-user'); notifyAuth(null); },
   resetPassword: async () => undefined,
   get: async (col, id) => (table(col)[id] ? { ...table(col)[id], id } : null),

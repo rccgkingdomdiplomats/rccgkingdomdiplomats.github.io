@@ -101,8 +101,8 @@ function Record() {
       </div>
       {!serviceId ? <Empty>Choose a service to start checking people in.</Empty> : (
         <>
-          <Card className="mb-4">
-            <p className="mb-2 font-semibold">{present.size} present</p>
+          <Card className="sticky top-2 z-10 mb-4">
+            <p className="display mb-2 text-3xl" role="status" aria-live="polite">{present.size} present</p>
             <div className="flex flex-wrap items-center gap-3">
               <Button variant="secondary" onClick={openQr}>Show QR self check-in</Button>
               <label className="text-sm">Import CSV <input type="file" accept=".csv,text/csv" onChange={(e) => e.target.files?.[0] && importCsv.mutate(e.target.files[0])} /></label>
@@ -119,12 +119,12 @@ function Record() {
           {members.isLoading ? <Loading /> : people.length === 0 ? <Empty>Nobody found.</Empty> : (
             <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
               {people.slice(0, 200).map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 p-3">
-                  <span>{p.fullName} <span className="text-xs text-slate-500">{p.memberNumber ?? p.phone}</span></span>
+                <li key={p.id} className="flex min-h-16 items-center justify-between gap-3 p-3 sm:p-4">
+                  <span className="text-lg">{p.fullName} <span className="block text-sm text-slate-600 sm:inline">{p.memberNumber ?? p.phone}</span></span>
                   {present.has(p.id)
-                    ? <span className="flex items-center gap-2 text-sm font-medium text-emerald-700">Present
+                    ? <span className="flex items-center gap-2 text-base font-semibold text-emerald-800">Present
                         {session.can('attendance.edit') && <Button variant="ghost" onClick={() => unmark.mutate(p)}>Undo</Button>}</span>
-                    : <Button onClick={() => mark.mutate(p)}>Check in</Button>}
+                    : <Button className="min-h-12 min-w-28 text-base" onClick={() => mark.mutate(p)}>Check in</Button>}
                 </li>
               ))}
             </ul>

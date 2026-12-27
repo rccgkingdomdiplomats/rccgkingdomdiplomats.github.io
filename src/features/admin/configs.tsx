@@ -45,7 +45,8 @@ export function useConfigs() {
     members: {
       collection: 'members', title: 'Members', singular: 'member', fields: memberFields,
       columns: ['memberNumber', 'fullName', 'phone', 'category', 'status'],
-      create: 'members.create', edit: 'members.update', exportPermission: 'members.export', orderBy: ['fullName', 'asc'],
+      create: 'members.create', edit: 'members.update', remove: 'records.delete', exportPermission: 'members.export',
+      removeWarning: 'Archive the member instead if you may need their history. Members with a login account cannot be deleted: remove or reassign the account first.', orderBy: ['fullName', 'asc'],
       transform: (v) => ({ ...v, memberNumber: v.memberNumber || memberNumber(), userId: v.userId ?? '' }),
       afterSave: async (id, v) => {
         if (!v.publishBirthday && can('communications.publish')) await backend.remove('birthdayPublications', id).catch(() => undefined);
@@ -64,7 +65,9 @@ export function useConfigs() {
         { name: 'nextFollowUp', label: 'Next follow-up', type: 'date' },
       ],
       columns: ['fullName', 'phone', 'visitDate', 'status', 'assignedTo', 'nextFollowUp'],
-      create: 'visitors.create', edit: 'visitors.follow_up', exportPermission: 'visitors.export', orderBy: ['createdAt', 'desc'],
+      create: 'visitors.create', edit: 'visitors.follow_up', remove: 'records.delete', exportPermission: 'visitors.export',
+      removeWarning: 'Its follow-up notes are deleted too.',
+      afterRemove: async (row) => { const notes = await backend.list('followUps', { where: [['organizationId', '==', row.organizationId], ['branchId', '==', row.branchId], ['subjectId', '==', row.id]] }); await Promise.all(notes.rows.map((n) => backend.remove('followUps', n.id))); }, orderBy: ['createdAt', 'desc'],
       defaults: { source: 'staff', assignedTo: '', nextFollowUp: '' },
       render: { assignedTo: (r) => people.find(([u]) => u === r.assignedTo)?.[1] ?? '—' },
       afterSave: async (_id, v, old) => {
@@ -93,7 +96,8 @@ export function useConfigs() {
         { name: 'date', label: 'Date', type: 'date', required: true }, { name: 'theme', label: 'Theme' }, { name: 'preacher', label: 'Preacher' },
         { name: 'coordinator', label: 'Service coordinator' }, { name: 'worshipLeader', label: 'Worship leader' }, { name: 'prayerLeader', label: 'Prayer leader' },
         { name: 'scriptureReader', label: 'Scripture reader' }, { name: 'announcer', label: 'Announcements' }, { name: 'offeringCoordinator', label: 'Offering coordinator' },
-        { name: 'otherRoles', label: 'Other segments and people', type: 'textarea' }, publish,
+        { name: 'otherRoles', label: 'Other segments and people', type: 'textarea' },
+        { name: 'flyerUrl', label: 'Programme graphic (shown in the home page "Coming up" slides)', type: 'image' }, publish,
       ],
       columns: ['date', 'serviceName', 'theme', 'preacher', 'published'], create: 'services.manage', edit: 'services.manage', remove: 'services.manage',
       transform: (v) => ({ ...v, serviceName: serviceName(v.serviceId) }),
@@ -101,14 +105,14 @@ export function useConfigs() {
     events: {
       collection: 'events', title: 'Events', singular: 'event',
       fields: [
-        { name: 'title', label: 'Title', required: true, max: 150 }, { name: 'eventType', label: 'Type', type: 'select', options: ['programme', 'convention', 'retreat', 'vigil', 'conference', 'other'] },
+        { name: 'title', label: 'Title', required: true, max: 150 }, { name: 'eventType', label: 'Type', type: 'select', options: ['programme', 'convention', 'retreat', 'vigil', 'conference', 'other'] }, { name: 'endTime', label: 'End time', type: 'time' },
         { name: 'date', label: 'Start date', type: 'date', required: true }, { name: 'endDate', label: 'End date', type: 'date' },
         { name: 'startTime', label: 'Start time', type: 'time' }, { name: 'venue', label: 'Venue' },
         { name: 'description', label: 'Description', type: 'textarea' }, { name: 'posterUrl', label: 'Public poster', type: 'image' },
         { name: 'status', label: 'Status', type: 'select', options: ['active', 'cancelled', 'archived'], default: 'active' },
         { name: 'registrationOpen', label: 'Allow online registration', type: 'checkbox' }, publish,
       ],
-      columns: ['title', 'date', 'venue', 'registrationOpen', 'published', 'status'], create: 'events.manage', edit: 'events.manage',
+      columns: ['title', 'date', 'venue', 'registrationOpen', 'published', 'status'], create: 'events.manage', edit: 'events.manage', remove: 'events.manage',
     },
     registrations: {
       collection: 'eventRegistrations', title: 'Event registrations', singular: 'registration',
@@ -132,7 +136,7 @@ export function useConfigs() {
       collection: 'sermons', title: 'Sermons and messages', singular: 'message',
       fields: [
         { name: 'title', label: 'Title', required: true }, { name: 'speaker', label: 'Speaker' }, { name: 'date', label: 'Date', type: 'date', required: true },
-        { name: 'scripture', label: 'Scripture' }, { name: 'mediaUrl', label: 'Video or audio link', type: 'url' }, { name: 'thumbnailUrl', label: 'Thumbnail', type: 'image' }, publish,
+        { name: 'scripture', label: 'Scripture' }, { name: 'description', label: 'Short description', type: 'textarea' }, { name: 'category', label: 'Series or category' }, { name: 'mediaUrl', label: 'Video or audio link', type: 'url' }, { name: 'thumbnailUrl', label: 'Thumbnail', type: 'image' }, publish,
       ],
       columns: ['title', 'speaker', 'date', 'published'], create: 'communications.publish', edit: 'communications.publish', remove: 'communications.publish',
     },
@@ -140,10 +144,12 @@ export function useConfigs() {
       collection: 'departments', title: 'Departments', singular: 'department',
       fields: [
         { name: 'name', label: 'Name', required: true }, { name: 'description', label: 'Description', type: 'textarea' },
-        { name: 'meetingSchedule', label: 'Meeting schedule' }, { name: 'public', label: 'List on the public website', type: 'checkbox' },
+        { name: 'meetingSchedule', label: 'Meeting schedule' }, { name: 'leaderName', label: 'Leader (shown publicly, only if approved)' },
+        { name: 'howToJoin', label: 'How to join', type: 'textarea' }, { name: 'imageUrl', label: 'Public photo', type: 'image' },
+        { name: 'public', label: 'List on the public website', type: 'checkbox' },
         { name: 'status', label: 'Status', type: 'select', options: ['active', 'archived'], default: 'active' },
       ],
-      columns: ['name', 'meetingSchedule', 'public', 'status'], create: 'departments.manage', edit: 'departments.manage',
+      columns: ['name', 'meetingSchedule', 'public', 'status'], create: 'departments.manage', edit: 'departments.manage', remove: 'records.delete',
       actions: (r) => <a className="btn btn-primary" href={`#/portal/departments/${r.id}`}>Open</a>,
     },
     branches: {
@@ -172,7 +178,7 @@ export function useConfigs() {
       },
     },
     pastoral: {
-      collection: 'pastoralCare', title: 'Pastoral care (confidential)', singular: 'record',
+      collection: 'pastoralCare', title: 'Pastoral care (confidential)', singular: 'record', remove: 'pastoral.manage',
       fields: [
         { name: 'personName', label: 'Person', required: true }, { name: 'kind', label: 'Kind', type: 'select', options: ['visitation', 'counselling', 'welfare', 'prayer', 'other'] },
         { name: 'date', label: 'Date', type: 'date', required: true }, { name: 'notes', label: 'Confidential notes', type: 'textarea', required: true },
@@ -181,7 +187,7 @@ export function useConfigs() {
       columns: ['personName', 'kind', 'date', 'status'], create: 'pastoral.manage', edit: 'pastoral.manage',
     },
     prayers: {
-      collection: 'prayerRequests', title: 'Prayer requests (confidential)', singular: 'request',
+      collection: 'prayerRequests', title: 'Prayer requests (confidential)', singular: 'request', remove: 'pastoral.manage',
       fields: [{ name: 'name', label: 'Name' }, { name: 'contact', label: 'Contact' }, { name: 'request', label: 'Request' }, { name: 'createdAt', label: 'Received' }],
       columns: ['name', 'contact', 'request', 'createdAt'],
       render: { request: (r) => <span className="whitespace-pre-line">{r.request}</span> },
@@ -189,7 +195,7 @@ export function useConfigs() {
     corrections: {
       collection: 'correctionRequests', title: 'Profile correction requests', singular: 'request',
       fields: [{ name: 'memberName', label: 'Member' }, { name: 'message', label: 'Requested change', type: 'textarea' }, { name: 'status', label: 'Status', type: 'select', options: ['open', 'done', 'declined'] }],
-      columns: ['memberName', 'message', 'status'], edit: 'members.update',
+      columns: ['memberName', 'message', 'status'], edit: 'members.update', remove: 'members.update',
     },
     reports: {
       collection: 'messageReports', title: 'Reported messages', singular: 'report', branchScoped: false,

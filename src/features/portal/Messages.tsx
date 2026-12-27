@@ -43,7 +43,7 @@ export function Messages() {
       )}
       <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
         <Card>
-          {conversations.rows.length === 0 ? <p className="text-sm text-slate-500">No conversations yet.</p> : conversations.rows.map((c) => (
+          {conversations.rows.length === 0 ? <p className="text-sm text-slate-600">No conversations yet.</p> : conversations.rows.map((c) => (
             <button key={c.id} type="button" onClick={() => setOpen(c.id)} className={`block w-full rounded p-2 text-left text-sm ${open === c.id ? 'bg-slate-100 font-semibold' : ''}`}>{title(c)}</button>))}
         </Card>
         {open ? <Thread key={open} id={open} /> : <Empty>Choose a conversation.</Empty>}
@@ -84,7 +84,7 @@ function Thread({ id }: { id: string }) {
         {messages.map((m) => (
           <li key={m.id} className={`max-w-[80%] rounded-xl px-3 py-2 text-sm ${m.senderUid === me.id ? 'self-end bg-blue-50' : 'self-start bg-slate-100'}`}>
             <p className="whitespace-pre-line">{m.body}</p>
-            <p className="text-xs text-slate-500">{formatDateTime(m.createdAt)}{m.senderUid !== me.id && <button type="button" className="ml-2 underline" onClick={() => report(m)}>Report</button>}</p>
+            <p className="text-xs text-slate-600">{formatDateTime(m.createdAt)}{m.senderUid !== me.id && <button type="button" className="ml-2 underline" onClick={() => report(m)}>Report</button>}</p>
           </li>
         ))}
       </ol>

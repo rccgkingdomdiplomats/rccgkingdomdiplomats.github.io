@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useChurch } from '@/app/auth';
+import { useSeo } from '@/app/seo';
 import { Crest } from './PublicLayout';
+import { emailChurch } from '@/services/notify';
+import { Carousel, type Slide } from '@/components/Carousel';
 import { backend } from '@/services/backend';
 import { orgWhere, useDoc, useList } from '@/services/data';
 import { env } from '@/config/env';
@@ -35,6 +38,7 @@ const useBirthdays = () => {
 };
 
 export function Page({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
+  useSeo(title, intro);
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
       <h1 className="display text-4xl sm:text-5xl">{title}</h1>
@@ -54,15 +58,19 @@ function Listing({ q, empty, children }: { q: { isLoading: boolean; error: unkno
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const EventCard = (e: Row) => (
-  <Link key={e.id} to={`/events/${e.id}`} className="group grid grid-cols-[4.5rem_1fr_auto] items-center gap-4 py-4 sm:grid-cols-[5.5rem_1fr_auto]">
+  <Link key={e.id} to={`/events/${e.id}`} className="group grid grid-cols-[4.5rem_1fr] items-center gap-4 py-4 sm:grid-cols-[5.5rem_1fr_auto]">
     <div className="text-center leading-none">
       <p className="display text-4xl text-(--primary)">{e.date?.slice(8, 10)}</p>
       <p className="mt-1 text-sm font-semibold text-(--accent)">{MONTHS[Number(e.date?.slice(5, 7)) - 1]} {e.date?.slice(0, 4)}</p>
     </div>
-    <div className="min-w-0">
-      <h3 className="text-lg font-semibold group-hover:underline">{e.title}</h3>
-      <p className="text-sm text-slate-600">{[e.startTime, e.venue].filter(Boolean).join(' at ')}</p>
-      {e.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
+    <div className="flex min-w-0 items-center gap-4">
+      {e.posterUrl && <img src={e.posterUrl} alt="" loading="lazy" className="hidden size-20 shrink-0 rounded-xl object-cover sm:block" />}
+      <div className="min-w-0">
+        <h3 className="text-lg font-semibold group-hover:underline">{e.title}</h3>
+        <p className="text-sm text-slate-600">{[[e.startTime, e.endTime].filter(Boolean).join(' to '), e.venue].filter(Boolean).join(' at ')}</p>
+        {e.description && <p className="mt-1 line-clamp-2 max-w-prose text-sm text-slate-600">{e.description}</p>}
+        {e.status === 'cancelled' && <p className="text-sm font-semibold text-red-700">Cancelled</p>}
+      </div>
     </div>
     {e.registrationOpen && e.status !== 'cancelled' && <span className="btn btn-secondary hidden sm:inline-flex">Register</span>}
   </Link>
@@ -121,6 +129,9 @@ function Rows({ q, empty, children }: { q: { isLoading: boolean; error: unknown;
 
 export function Home() {
   const church = useChurch();
+  useSeo();
+  const ministries = useList('departments', { where: PUBLIC });
+  const photos = useList('mediaAssets', { where: [...orgWhere, ['approved', '==', true], ['homepage', '==', true]] });
   const events = useUpcomingEvents();
   const news = useNews();
   const services = usePublished('services');
@@ -130,15 +141,30 @@ export function Home() {
   const programme = usePublished('serviceAssignments');
   const latest = [...sermons.rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
   const nextProgramme = programme.rows.filter((p) => p.date >= today()).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const upcomingGraphics: (Slide & { on: string })[] = [
+    ...programme.rows.filter((p) => p.flyerUrl && p.date >= today()).map((p) => ({
+      id: `p-${p.id}`, on: p.date, image: p.flyerUrl as string, alt: `Programme graphic: ${p.theme || p.serviceName}, ${formatDate(p.date)}`,
+      caption: <div><p className="text-sm font-semibold text-(--gold)">{formatDate(p.date)}</p><p className="display text-2xl sm:text-3xl">{p.theme || p.serviceName}</p>
+        {p.preacher && <p className="text-sm text-slate-200">Preacher: {p.preacher}</p>}<Link className="mt-2 inline-block text-sm font-semibold underline underline-offset-4" to="/services">Service times</Link></div>,
+    })),
+    ...events.rows.filter((e) => e.posterUrl && e.status !== 'cancelled').map((e) => ({
+      id: `e-${e.id}`, on: e.date, image: e.posterUrl as string, alt: `Poster: ${e.title}, ${formatDate(e.date)}`,
+      caption: <div><p className="text-sm font-semibold text-(--gold)">{formatDate(e.date)}{e.startTime ? `, ${e.startTime}` : ''}</p><p className="display text-2xl sm:text-3xl">{e.title}</p>
+        {e.venue && <p className="text-sm text-slate-200">{e.venue}</p>}<Link className="mt-2 inline-block text-sm font-semibold underline underline-offset-4" to={`/events/${e.id}`}>{e.registrationOpen ? 'Details and registration' : 'View details'}</Link></div>,
+    })),
+  ].sort((a, b) => a.on.localeCompare(b.on)).slice(0, 8);
+  const lifeSlides: Slide[] = [...photos.rows].sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)).slice(0, 12)
+    .map((m) => ({ id: m.id, image: m.url, alt: m.title, caption: <p className="display text-xl">{m.title}</p> }));
   const weekly = services.rows.filter((s) => s.status !== 'archived' && (s.recurrence === 'weekly' || s.date >= today()));
   const next = weekly.map((s) => ({ s, on: nextMeeting(s) })).filter((x) => x.on).sort((a, b) => a.on!.localeCompare(b.on!))[0];
   return (
     <>
       <section className="hero-ink" data-bg={church.heroImageUrl ? '' : undefined} style={church.heroImageUrl ? ({ '--hero-image': `url(${JSON.stringify(church.heroImageUrl)})` } as React.CSSProperties) : undefined}>
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:py-24 lg:grid-cols-[1.2fr_1fr]">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-24 pt-32 sm:pt-36 lg:grid-cols-[1.2fr_1fr]">
+          <span className="orb -left-10 top-40 size-72" aria-hidden /><span className="orb bottom-0 right-1/3 size-56" aria-hidden style={{ animationDelay: '-6s' }} />
           <div>
-            <h1 className="display text-5xl text-white sm:text-6xl lg:text-7xl">{church.name}</h1>
-            <p className="display mt-4 text-2xl font-normal italic text-(--gold) sm:text-3xl">{church.tagline}</p>
+            <h1 className="display text-4xl text-white sm:text-5xl lg:text-6xl">{church.name}</h1>
+            <p className="display mt-4 text-xl font-normal italic text-(--gold) sm:text-2xl">{church.tagline}</p>
             <p className="mt-5 max-w-md text-lg text-slate-200">{church.welcome}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
@@ -146,18 +172,23 @@ export function Home() {
             </div>
           </div>
           <div className="order-first mx-auto w-48 sm:w-60 lg:order-none lg:w-80">
-            <Crest src={church.logoUrl} className="aspect-square w-full" />
+            <Crest src={church.logoUrl} className="float-slow aspect-square w-full" />
           </div>
         </div>
-        <div className="border-t border-white/15 bg-black/30">
-          <dl className="mx-auto grid max-w-6xl divide-white/15 px-4 text-sm sm:grid-cols-3 sm:divide-x">
-            <div className="py-4 sm:pr-6"><dt className="text-slate-400">Next gathering</dt>
-              <dd className="mt-0.5 font-semibold text-white">{next ? `${WEEKDAYS[weekdayOf(next.on!)]} ${formatDate(next.on!).slice(0, 5)}, ${next.s.startTime || ''} ${next.s.name}` : 'Service times coming soon'}</dd></div>
-            <div className="py-4 sm:px-6"><dt className="text-slate-400">Where</dt><dd className="mt-0.5 font-semibold text-white">{next?.s.venue || church.address || 'Address coming soon'}</dd></div>
-            <div className="py-4 sm:pl-6"><dt className="text-slate-400">Questions</dt><dd className="mt-0.5 font-semibold text-white">{church.phone || church.email || <Link to="/contact">Contact us</Link>}</dd></div>
-          </dl>
-        </div>
       </section>
+      <div className="relative z-10 mx-auto -mt-12 max-w-6xl px-4">
+        <dl className="glass grid gap-px overflow-hidden rounded-2xl text-sm sm:grid-cols-3 sm:divide-x sm:divide-(--line)">
+          <div className="p-5"><dt className="text-slate-600">Next gathering</dt>
+            <dd className="mt-0.5 font-semibold">{next ? `${WEEKDAYS[weekdayOf(next.on!)]} ${formatDate(next.on!).slice(0, 5)}, ${next.s.startTime || ''} ${next.s.name}` : 'Service times coming soon'}</dd></div>
+          <div className="p-5"><dt className="text-slate-600">Where</dt><dd className="mt-0.5 font-semibold">{next?.s.venue || church.address || 'Address coming soon'}</dd></div>
+          <div className="p-5"><dt className="text-slate-600">Questions</dt><dd className="mt-0.5 font-semibold">{church.phone || church.email || <Link to="/contact">Contact us</Link>}</dd></div>
+        </dl>
+      </div>
+
+      {upcomingGraphics.length > 0 && (
+        <section className="mx-auto max-w-5xl px-4 pt-14" aria-labelledby="coming-up"><h2 id="coming-up" className="section-title mb-4">Coming up</h2>
+          <Carousel slides={upcomingGraphics} label="Coming up at church" fit="contain" interval={7000} /></section>
+      )}
 
       {nextProgramme && (
         <div className="border-b border-(--line) bg-(--paper)"><div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-6 gap-y-1 px-4 py-4">
@@ -167,15 +198,45 @@ export function Home() {
         </div></div>
       )}
 
+      {church.about && (
+        <Band title="A place to grow, belong and fulfil purpose">
+          <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-slate-700">{church.about.length > 420 ? `${church.about.slice(0, 420).trimEnd()}…` : church.about}</p>
+          <Link className="btn btn-secondary mt-5" to="/about">Read more about us</Link>
+        </Band>
+      )}
+
+      {lifeSlides.length > 0 && (
+        <section className="mx-auto max-w-6xl px-4 pt-14" aria-labelledby="life"><h2 id="life" className="section-title mb-4">Life at church</h2>
+          <Carousel slides={lifeSlides} label="Photographs from church life" />
+        </section>
+      )}
+
       <Band title="When we gather" to="/services">
         <Rows q={{ ...services, rows: weekly }} empty="Service times will be published soon.">{ServiceCard}</Rows>
       </Band>
 
-      {(church.vision || church.mission) && (
+      {(church.vision || church.mission) ? (
         <section className="ink"><div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 md:grid-cols-2">
           {church.vision && <div><h2 className="display text-2xl text-(--gold)">Vision</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.vision}</p></div>}
           {church.mission && <div><h2 className="display text-2xl text-(--gold)">Mission</h2><p className="display mt-3 text-2xl font-normal leading-snug text-white sm:text-3xl">{church.mission}</p></div>}
         </div></section>
+      ) : church.missionVision && (
+        <section className="ink"><div className="mx-auto grid max-w-6xl gap-8 px-4 py-16 lg:grid-cols-[14rem_1fr]">
+          <h2 className="display text-3xl text-(--gold)">Mission and vision</h2>
+          <ol className="max-w-3xl list-decimal space-y-3 pl-6 text-lg text-white marker:text-(--gold)">{church.missionVision.split('\n').filter(Boolean).map((l: string) => <li key={l}>{l}</li>)}</ol>
+        </div></section>
+      )}
+
+      {ministries.rows.length > 0 && (
+        <Band title="Our ministries" to="/ministries" tone="paper">
+          <div className="grid gap-4 sm:grid-cols-2">{ministries.rows.slice(0, 6).map((d) => (
+            <Link key={d.id} to={`/ministries/${d.id}`} className="card block hover:border-(--primary)">
+              <h3 className="display text-xl">{d.name}</h3>
+              {d.description && <p className="mt-1 line-clamp-2 text-sm text-slate-600">{d.description}</p>}
+              {d.meetingSchedule && <p className="mt-2 text-sm font-semibold text-(--accent)">{d.meetingSchedule}</p>}
+            </Link>))}
+          </div>
+        </Band>
       )}
 
       <Band title="Upcoming events" to="/events"><Rows q={{ ...events, rows: events.rows.slice(0, 4) }} empty="No upcoming events yet.">{EventCard}</Rows></Band>
@@ -198,9 +259,19 @@ export function Home() {
         </Band>
       )}
 
-      <section className="hero-ink"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-14">
-        <div><h2 className="display text-3xl sm:text-4xl">New here?</h2><p className="mt-2 max-w-md text-slate-200">Tell us you are coming and we will be ready to welcome you.</p></div>
-        <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
+      <Band title="How can we pray with you?">
+        <p className="max-w-prose text-lg text-slate-700">Share what is on your heart. Your request is private: only authorised pastoral team members can read it, and it is never shown on this website.</p>
+        <Link className="btn btn-primary mt-5" to="/prayer">Send a prayer request</Link>
+      </Band>
+
+      <section className="hero-ink"><div className="mx-auto max-w-6xl px-4 py-16 text-center">
+        <h2 className="display text-3xl sm:text-4xl">Live as an Ambassador of the Kingdom</h2>
+        <p className="mx-auto mt-3 max-w-md text-slate-200">We would love to welcome you, whether you are visiting for the first time or looking for a church family.</p>
+        <div className="mt-7 flex flex-wrap justify-center gap-3">
+          <Link className="btn btn-gold" to="/visit">Plan a visit</Link>
+          <Link className="btn btn-outline-light" to="/ministries">Explore our ministries</Link>
+          <Link className="btn btn-outline-light" to="/contact">Contact us</Link>
+        </div>
       </div></section>
     </>
   );
@@ -208,25 +279,94 @@ export function Home() {
 
 export function About() {
   const c = useChurch();
-  const sections = [['About us', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Leadership', c.leadership]].filter(([, t]) => t);
+  useSeo(`About ${c.name}`, c.about || undefined);
+  const parts: [string, string][] = ([['Who we are', c.about], ['Vision', c.vision], ['Mission', c.mission], ['Mission and vision', c.vision || c.mission ? '' : c.missionVision], ['Core values', c.coreValues], ['What we believe', c.beliefs], ['Our story', c.history], ['Leadership', c.leadership]] as [string, string][]).filter(([, t]) => t);
   return (
-    <Page title={`About ${c.name}`}>
-      {sections.length ? sections.map(([h, t]) => <section key={h} className="mb-6 max-w-3xl"><h2 className="text-xl font-bold">{h}</h2><p className="mt-1 whitespace-pre-line text-slate-700">{t}</p></section>)
-        : <Empty>Information about our church will be published soon.</Empty>}
-    </Page>
+    <div className="mx-auto max-w-6xl px-4 py-12">
+      <h1 className="display text-4xl sm:text-5xl">About {c.name}</h1>
+      <hr className="rule-gold mt-4 w-40" />
+      <p className="display mt-4 text-xl italic text-(--accent)">{c.tagline}</p>
+      {parts.length ? (
+        <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_20rem]">
+          <div className="ledger">{parts.map(([h, t]) => (
+            <section key={h} className="grid gap-2 py-8 md:grid-cols-[10rem_1fr] md:gap-8">
+              <h2 className="display text-2xl text-(--primary)">{h}</h2>
+              {h === 'Mission and vision' ? <ol className="max-w-prose list-decimal space-y-2 pl-6 text-lg leading-relaxed text-slate-700">{t.split('\n').filter(Boolean).map((l) => <li key={l}>{l}</li>)}</ol> : <p className="max-w-prose whitespace-pre-line text-lg leading-relaxed text-slate-700">{t}</p>}
+            </section>))}
+          </div>
+          <aside className="card h-fit">
+            <div className="flex items-center gap-4">
+              {c.parentLogoUrl && <img src={c.parentLogoUrl} alt="The Redeemed Christian Church of God" className="size-16 rounded-full" />}
+              <div><h2 className="font-semibold">Part of RCCG</h2><p className="text-sm text-slate-600">We are a parish family of The Redeemed Christian Church of God.</p></div>
+            </div>
+          </aside>
+        </div>
+      ) : <div className="mt-8"><Empty>Information about our church will be published soon.</Empty></div>}
+    </div>
   );
 }
 
 export function Branches() {
   const q = useList('branches', { where: PUBLIC });
-  return <Page title="Our branches"><Listing q={q} empty="Branch details will be published soon.">{(b) => (
-    <Card key={b.id}><h2 className="font-semibold">{b.name}</h2><p className="text-sm">{b.address}</p><p className="text-sm">{b.phone}</p></Card>)}</Listing></Page>;
+  const services = usePublished('services');
+  return (
+    <Page title="Our branches" intro="Find the branch nearest you.">
+      <Listing q={q} empty="Branch details will be published soon.">{(b) => {
+        const mine = services.rows.filter((s) => s.branchId === b.id && s.status !== 'archived' && (s.recurrence === 'weekly' || s.date >= today()));
+        return (
+          <Card key={b.id}>
+            <h2 className="display text-2xl">{b.name}</h2>
+            {b.address && <p className="mt-1 text-slate-700">{b.address}</p>}
+            {mine.length > 0 && <ul className="mt-3 space-y-1 text-sm">{mine.map((s) => <li key={s.id}><b>{s.recurrence === 'weekly' ? WEEKDAYS[Number(s.weekday)] : formatDate(s.date)}</b> {s.startTime} {s.name}</li>)}</ul>}
+            <div className="mt-4 flex flex-wrap gap-2">
+              {b.address && <a className="btn btn-secondary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.address)}`} target="_blank" rel="noreferrer">Get directions</a>}
+              {b.phone && <a className="btn btn-secondary" href={`tel:${b.phone}`}>Call {b.phone}</a>}
+            </div>
+          </Card>);
+      }}</Listing>
+    </Page>
+  );
 }
 
 export function Ministries() {
   const q = useList('departments', { where: PUBLIC });
-  return <Page title="Departments and ministries"><Listing q={q} empty="Departments will be listed soon.">{(d) => (
-    <Card key={d.id}><h2 className="font-semibold">{d.name}</h2><p className="text-sm text-slate-600">{d.description}</p><p className="mt-1 text-sm">{d.meetingSchedule}</p></Card>)}</Listing></Page>;
+  const [term, setTerm] = useState('');
+  const rows = q.rows.filter((d) => `${d.name} ${d.description}`.toLowerCase().includes(term.toLowerCase()));
+  return (
+    <Page title="Ministries and departments" intro="Every ministry is a way to belong and to serve. Find one that fits you.">
+      {q.rows.length > 6 && <div className="mb-6 max-w-sm"><label htmlFor="ms" className="mb-1 block text-sm font-medium">Search ministries</label><input id="ms" className="input" value={term} onChange={(e) => setTerm(e.target.value)} /></div>}
+      <Listing q={{ ...q, rows }} empty="Ministries will be listed soon.">{(d) => (
+        <Link key={d.id} to={`/ministries/${d.id}`} className="card block overflow-hidden !p-0 hover:border-(--primary)">
+          {d.imageUrl && <img src={d.imageUrl} alt="" loading="lazy" className="aspect-[16/9] w-full object-cover" />}
+          <div className="p-5">
+            <h2 className="display text-2xl">{d.name}</h2>
+            {d.description && <p className="mt-2 line-clamp-3 text-slate-600">{d.description}</p>}
+            {d.meetingSchedule && <p className="mt-3 text-sm font-semibold text-(--accent)">{d.meetingSchedule}</p>}
+            <span className="mt-3 inline-block text-sm font-semibold text-(--primary) underline underline-offset-4">Learn more</span>
+          </div>
+        </Link>)}</Listing>
+    </Page>
+  );
+}
+
+export function MinistryDetail() {
+  const { id } = useParams();
+  const { data: d, isLoading, error } = useDoc('departments', id);
+  if (isLoading) return <Loading />;
+  if (!d || !d.public) return <Page title="Ministry not found"><ErrorNote error={error} /><Link to="/ministries">Back to ministries</Link></Page>;
+  return (
+    <Page title={d.name} intro={d.description}>
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        {d.imageUrl && <img src={d.imageUrl} alt="" className="max-h-96 w-full rounded-2xl object-cover lg:col-span-2" />}
+        <div className="ledger">
+          {d.meetingSchedule && <div className="py-4"><h2 className="font-semibold">When we meet</h2><p className="text-slate-700">{d.meetingSchedule}</p></div>}
+          {d.leaderName && <div className="py-4"><h2 className="font-semibold">Led by</h2><p className="text-slate-700">{d.leaderName}</p></div>}
+          <div className="py-4"><h2 className="font-semibold">How to join</h2><p className="whitespace-pre-line text-slate-700">{d.howToJoin || 'Contact the church office and we will connect you with this ministry.'}</p></div>
+        </div>
+        <Card className="h-fit"><Link className="btn btn-primary w-full" to="/contact">Contact us about this ministry</Link><Link className="btn btn-secondary mt-2 w-full" to="/ministries">All ministries</Link></Card>
+      </div>
+    </Page>
+  );
 }
 
 export function Services() {
@@ -245,15 +385,24 @@ export function Services() {
   );
 }
 
-export function Events() {
+export function Events({ initial = 'list' }: { initial?: 'list' | 'calendar' }) {
   const q = useUpcomingEvents();
   const all = usePublished('events');
-  const [view, setView] = useState<'list' | 'calendar'>('list');
+  const [view, setView] = useState<'list' | 'calendar'>(initial);
+  const [kind, setKind] = useState('');
+  const now = today();
+  const kinds = [...new Set(all.rows.map((e) => e.eventType).filter(Boolean))] as string[];
+  const past = all.rows.filter((e) => (e.endDate || e.date) < now).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   return (
-    <Page title="Events and programmes">
+    <Page title={initial === 'calendar' ? 'Church calendar' : 'Events and programmes'}>
       <Button variant="secondary" className="mb-4" onClick={() => setView(view === 'list' ? 'calendar' : 'list')}>{view === 'list' ? 'Calendar view' : 'List view'}</Button>
-      {view === 'list' ? <Listing q={q} empty="No upcoming events yet.">{EventCard}</Listing>
-        : <Calendar items={all.rows.map((e) => ({ date: e.date, label: e.title, to: `/events/${e.id}` }))} />}
+      {view === 'list' ? (
+        <>
+          {kinds.length > 1 && <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Event type">{['', ...kinds].map((k) => <button key={k || 'all'} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`rounded-full border px-3 py-1 text-sm ${kind === k ? 'border-(--primary) bg-(--primary) text-white' : 'border-(--line) bg-white'}`}>{k || 'All'}</button>)}</div>}
+          <Listing q={{ ...q, rows: q.rows.filter((e) => !kind || e.eventType === kind) }} empty="No upcoming events yet.">{EventCard}</Listing>
+          {past.length > 0 && <div className="mt-12 opacity-80"><h2 className="display mb-2 text-2xl">Past events</h2><div className="ledger">{past.map(EventCard)}</div></div>}
+        </>
+      ) : <Calendar items={all.rows.map((e) => ({ date: e.date, label: e.title, to: `/events/${e.id}` }))} />}
     </Page>
   );
 }
@@ -270,10 +419,15 @@ export function EventDetail() {
   ];
   return (
     <Page title={event.title} intro={`${formatDate(event.date)} ${event.startTime ?? ''} · ${event.venue ?? ''}`}>
-      {event.posterUrl && <img src={event.posterUrl} alt="" className="mb-4 max-h-96 rounded-xl" />}
+      {event.status === 'cancelled' && <p role="status" className="mb-4 rounded-lg bg-red-50 p-3 font-semibold text-red-800">This event has been cancelled.</p>}
+      {event.status !== 'cancelled' && (event.endDate || event.date) < today() && <p role="status" className="mb-4 rounded-lg bg-slate-100 p-3 font-semibold text-slate-700">This event has ended.</p>}
+      {event.posterUrl && <img src={event.posterUrl} alt={`Poster for ${event.title}`} className="mb-4 max-h-96 rounded-xl" />}
       <p className="mb-4 max-w-3xl whitespace-pre-line">{event.description}</p>
-      <ShareButtons title={event.title} path={`/events/${event.id}`} />
-      {event.registrationOpen && event.status !== 'cancelled' && (
+      <div className="flex flex-wrap items-center gap-3">
+        {event.venue && <a className="btn btn-secondary" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.venue)}`} target="_blank" rel="noreferrer">Get directions</a>}
+        <ShareButtons title={event.title} path={`/events/${event.id}`} />
+      </div>
+      {event.registrationOpen && event.status !== 'cancelled' && (event.endDate || event.date) >= today() && (
         <Card className="mt-6 max-w-xl">
           <h2 className="mb-3 font-bold">Register</h2>
           {done ? <Success>You are registered. We look forward to seeing you.</Success> : (
@@ -298,12 +452,27 @@ export function Announcements() {
 
 export function Sermons() {
   const q = usePublished('sermons');
-  return <Page title="Messages"><Listing q={{ ...q, rows: [...q.rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '')) }} empty="No messages published yet.">{(s) => (
-    <Card key={s.id}>
-      {s.thumbnailUrl && <img src={s.thumbnailUrl} alt="" className="mb-2 aspect-video w-full rounded-lg object-cover" />}
-      <p className="text-sm text-slate-500">{formatDate(s.date)}</p><h2 className="font-semibold">{s.title}</h2><p className="text-sm">{s.speaker} {s.scripture && `· ${s.scripture}`}</p>
-      {s.mediaUrl && <a className="text-sm text-(--primary)" href={s.mediaUrl} target="_blank" rel="noreferrer">Watch or listen</a>}
-    </Card>)}</Listing></Page>;
+  const [term, setTerm] = useState('');
+  const rows = [...q.rows].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))
+    .filter((r) => `${r.title} ${r.speaker} ${r.scripture}`.toLowerCase().includes(term.toLowerCase()));
+  return (
+    <Page title="Messages" intro="Teaching from our services. Search by title, preacher or scripture.">
+      <div className="mb-6 max-w-sm"><label htmlFor="sq" className="mb-1 block text-sm font-medium">Search messages</label><input id="sq" className="input" value={term} onChange={(e) => setTerm(e.target.value)} /></div>
+      <Listing q={{ ...q, rows }} empty={term ? 'No message matches your search.' : 'No messages published yet.'}>{(s) => (
+        <Card key={s.id}>
+          {s.thumbnailUrl && <img src={s.thumbnailUrl} alt="" loading="lazy" className="mb-3 aspect-video w-full rounded-lg object-cover" />}
+          <p className="text-sm font-semibold text-(--accent)">{formatDate(s.date)}</p>
+          <h2 className="display text-xl">{s.title}</h2>
+          {s.category && <p className="text-xs font-semibold text-(--primary)">{s.category}</p>}
+          <p className="text-sm text-slate-600">{[s.speaker, s.scripture].filter(Boolean).join('  ·  ')}</p>
+          {s.description && <p className="mt-2 text-sm">{s.description}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            {s.mediaUrl && <a className="btn btn-primary" href={s.mediaUrl} target="_blank" rel="noreferrer">Watch or listen</a>}
+            <ShareButtons title={s.title} path="/messages" />
+          </div>
+        </Card>)}</Listing>
+    </Page>
+  );
 }
 
 export function Celebrations() {
@@ -315,12 +484,40 @@ export function Celebrations() {
 
 export function Gallery() {
   const q = useList('mediaAssets', { where: [...orgWhere, ['approved', '==', true]] });
-  return <Page title="Gallery"><Listing q={q} empty="Photographs will appear here once approved.">{(m) => (
-    <figure key={m.id}><img src={m.url} alt={m.title} loading="lazy" className="aspect-video w-full rounded-xl object-cover" /><figcaption className="mt-1 text-sm">{m.title}</figcaption></figure>)}</Listing></Page>;
+  const [at, setAt] = useState<number | null>(null);
+  const rows = q.rows;
+  const open = at !== null ? rows[at] : null;
+  const step = (d: number) => setAt((i) => (i === null ? i : (i + d + rows.length) % rows.length));
+  return (
+    <Page title="Gallery" intro="Moments from our life together.">
+      <Listing q={q} empty="Photographs will appear here once approved.">{(m) => (
+        <figure key={m.id}>
+          <button type="button" className="block w-full overflow-hidden rounded-2xl" aria-label={`Open ${m.title}`} onClick={() => setAt(rows.findIndex((r) => r.id === m.id))}>
+            <img src={m.url} alt={m.title} loading="lazy" className="aspect-video w-full object-cover transition-transform duration-300 hover:scale-[1.03]" />
+          </button>
+          <figcaption className="mt-1 text-sm">{m.title}</figcaption>
+        </figure>)}</Listing>
+      {open && (
+        <div role="dialog" aria-modal="true" aria-label={open.title} className="fixed inset-0 z-50 grid place-items-center bg-black/80 p-4"
+          onClick={() => setAt(null)} onKeyDown={(e) => { if (e.key === 'Escape') setAt(null); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); }}>
+          <div className="max-h-full max-w-5xl" onClick={(e) => e.stopPropagation()}>
+            <img src={open.url} alt={open.title} className="max-h-[78vh] rounded-xl object-contain" />
+            <p className="mt-2 text-center text-white">{open.title}</p>
+            <div className="mt-2 flex justify-center gap-2">
+              <Button variant="secondary" onClick={() => step(-1)}>Previous</Button>
+              <Button variant="secondary" autoFocus onClick={() => setAt(null)}>Close</Button>
+              <Button variant="secondary" onClick={() => step(1)}>Next</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Page>
+  );
 }
 
 export function Contact() {
   const c = useChurch();
+  const [sent, setSent] = useState(false);
   const whatsapp = c.whatsapp.replace(/\D/g, '');
   return (
     <Page title="Contact us">
@@ -328,53 +525,114 @@ export function Contact() {
         {[c.address, c.phone, c.email].some(Boolean) ? <><p>{c.address}</p>{c.phone && <p><a href={`tel:${c.phone}`}>{c.phone}</a></p>}{c.email && <p><a href={`mailto:${c.email}`}>{c.email}</a></p>}</> : <p>Contact details will be published soon.</p>}
         {whatsapp && <a className="btn btn-primary mt-3" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">Chat on WhatsApp</a>}
       </Card>
+      <Card className="mt-6 max-w-xl">
+        <h2 className="mb-3 font-bold">Send us a message</h2>
+        {sent ? <Success>Thank you. Your message has been sent to the church team.</Success> : (
+          <Form submitLabel="Send message" fields={[
+            { name: 'name', label: 'Your name', required: true, max: 100 }, { name: 'phone', label: 'Phone number', type: 'tel', max: 30 },
+            { name: 'email', label: 'Email', type: 'email', max: 120 }, { name: 'message', label: 'Message', type: 'textarea', required: true, max: 2000 },
+          ]} onSubmit={async (v) => {
+            await emailChurch('New message from the website', { Name: v.name, Phone: v.phone, Email: v.email, Message: v.message }, v.email as string | undefined);
+            setSent(true);
+          }} />
+        )}
+      </Card>
     </Page>
   );
 }
 
+function PrayerForm() {
+  const branches = useList('branches', { where: PUBLIC });
+  const [prayed, setPrayed] = useState(false);
+  const ready = branches.rows.length > 0;
+  const branchField: Field = { name: 'branchId', label: 'Branch', type: 'select', required: true, default: branches.rows.length === 1 ? branches.rows[0].id : '', options: branches.rows.map((b) => [b.id, b.name] as [string, string]) };
+  return (
+    <>
+      <p className="mb-3 text-sm text-slate-600">Only authorised pastoral team members can read your request. It is never shown on this website.</p>
+      {prayed ? <Success>Your request has been received. We are praying with you.</Success> : !ready ? <Empty>Prayer requests are not open yet.</Empty> : (
+        <Form key={branches.rows.length} submitLabel="Send request" fields={[
+          { name: 'name', label: 'Your name (optional)', max: 100 }, { name: 'contact', label: 'Phone or email (optional)', max: 120 }, branchField,
+          { name: 'request', label: 'Prayer request', type: 'textarea', required: true, max: 1500 },
+        ]} onSubmit={async (v) => {
+          await backend.set('prayerRequests', backend.newId('prayerRequests'), { ...v, organizationId: env.orgId, createdAt: backend.now() });
+          setPrayed(true);
+        }} />
+      )}
+    </>
+  );
+}
+
+export function Prayer() {
+  return <Page title="How can we pray with you?" intro="Share what is on your heart. You do not need an account."><Card className="max-w-xl"><PrayerForm /></Card></Page>;
+}
+
 export function Visit() {
+  const church = useChurch();
   const branches = useList('branches', { where: PUBLIC });
   const [done, setDone] = useState(false);
-  const [prayed, setPrayed] = useState(false);
   const branchField: Field = { name: 'branchId', label: 'Branch', type: 'select', required: true, default: branches.rows.length === 1 ? branches.rows[0].id : '', options: branches.rows.map((b) => [b.id, b.name] as [string, string]) };
   const fields: Field[] = [
     { name: 'fullName', label: 'Full name', required: true, max: 100 }, { name: 'phone', label: 'Phone number', type: 'tel', required: true, max: 30 },
-    { name: 'email', label: 'Email', type: 'email', max: 120 }, branchField,
+    { name: 'email', label: 'Email', type: 'email', max: 120 }, ...(branches.rows.length > 0 ? [branchField] : []),
     { name: 'visitDate', label: 'Visit date', type: 'date', required: true, default: today() },
     { name: 'serviceAttended', label: 'Service attended', max: 100 },
     { name: 'firstTime', label: 'This is my first visit', type: 'checkbox', default: true },
     { name: 'contactMethod', label: 'How should we contact you?', type: 'select', options: ['phone', 'whatsapp', 'email', 'none'] },
-    { name: 'consent', label: 'I agree that the church may keep these details and contact me.', type: 'checkbox', required: true },
+    { name: 'consent', label: 'I agree that the church may keep these details and contact me. My details are sent to the church team and its backup administrator.', type: 'checkbox', required: true },
   ];
   const ready = branches.rows.length > 0;
   return (
     <Page title="Plan a visit" intro="We would love to welcome you. Tell us a little about yourself.">
       <div className="grid gap-6 lg:grid-cols-2">
+        {church.whatToExpect && <Card className="lg:col-span-2"><h2 className="display text-2xl">What to expect</h2><p className="mt-2 max-w-prose whitespace-pre-line text-slate-700">{church.whatToExpect}</p></Card>}
+        <Card className="lg:col-span-2">
+          <h2 className="display text-2xl">Find us</h2>
+          <p className="mt-1 text-slate-700">{church.address || 'Our address will be published soon.'}</p>
+          {church.address && <a className="btn btn-secondary mt-3" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(church.address)}`} target="_blank" rel="noreferrer">Get directions</a>}
+        </Card>
         <Card>
           <h2 className="mb-3 font-bold">Visitor registration</h2>
-          {done ? <Success>Thank you. Your details have been received.</Success> : !ready ? <Empty>Online registration is not open yet.</Empty> : (
+          {done ? <Success>Thank you. Your details have been received and the church team has been notified.</Success> : (
             <Form key={branches.rows.length} fields={fields} submitLabel="Send" onSubmit={async (v) => {
-              await backend.set('visitors', backend.newId('visitors'), {
-                ...v, organizationId: env.orgId, status: 'new', assignedTo: '', source: 'public', nextFollowUp: '', createdAt: backend.now(),
-              });
+              await emailChurch('New visitor: plan a visit', {
+                'Full name': v.fullName, Phone: v.phone, Email: v.email, 'Visit date': v.visitDate, 'Service attended': v.serviceAttended,
+                'First visit': v.firstTime, 'Preferred contact': v.contactMethod, Branch: branches.rows.find((b) => b.id === v.branchId)?.name,
+              }, v.email as string | undefined);
+              if (ready) {
+                // Also keep the record in the portal. The email has already gone, so a failure here must not hide that.
+                await backend.set('visitors', backend.newId('visitors'), {
+                  ...v, organizationId: env.orgId, status: 'new', assignedTo: '', source: 'public', nextFollowUp: '', createdAt: backend.now(),
+                }).catch(() => undefined);
+              }
               setDone(true);
             }} />
           )}
         </Card>
         <Card>
           <h2 className="mb-1 font-bold">Prayer request (optional)</h2>
-          <p className="mb-3 text-sm text-slate-600">Only the pastoral team can read this.</p>
-          {prayed ? <Success>Your request has been received. We are praying with you.</Success> : !ready ? <Empty>Not open yet.</Empty> : (
-            <Form key={branches.rows.length} submitLabel="Send request" fields={[
-              { name: 'name', label: 'Your name', max: 100 }, { name: 'contact', label: 'Phone or email', max: 120 }, branchField,
-              { name: 'request', label: 'Prayer request', type: 'textarea', required: true, max: 1500 },
-            ]} onSubmit={async (v) => {
-              const id = backend.newId('prayerRequests');
-              await backend.set('prayerRequests', id, { ...v, organizationId: env.orgId, createdAt: backend.now() });
-              setPrayed(true);
-            }} />
-          )}
+          <PrayerForm />
         </Card>
+      </div>
+    </Page>
+  );
+}
+
+export function Privacy() {
+  const c = useChurch();
+  return (
+    <Page title="Privacy" intro="What this website collects and who sees it.">
+      <div className="max-w-prose space-y-6 text-slate-700">
+        <section><h2 className="display text-2xl text-(--ink)">Forms on this website</h2>
+          <ul className="mt-2 list-disc space-y-2 pl-5">
+            <li><b>Plan a visit and Contact us</b> are emailed to the church team and a backup administrator. Plan a visit details are also saved in the church's private records so follow-up can be organised.</li>
+            <li><b>Prayer requests</b> are saved privately. Only authorised pastoral team members can read them. They are never shown on this website.</li>
+            <li><b>Event registrations</b> are saved in the church's private records and can be read by authorised event administrators.</li>
+            <li><b>Member accounts</b> need an administrator's approval before anything private can be seen.</li>
+          </ul></section>
+        <section><h2 className="display text-2xl text-(--ink)">What is made public</h2>
+          <p className="mt-2">Only content that administrators have published: services, events, announcements, messages, photographs, and birthdays of people who agreed to share them.</p></section>
+        {c.privacyNotice && <section><h2 className="display text-2xl text-(--ink)">Notice from the church</h2><p className="mt-2 whitespace-pre-line">{c.privacyNotice}</p></section>}
+        <p>Questions or requests to correct your information: <Link className="font-semibold text-(--primary) underline" to="/contact">contact the church</Link>.</p>
       </div>
     </Page>
   );

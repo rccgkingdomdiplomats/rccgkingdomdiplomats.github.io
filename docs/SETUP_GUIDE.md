@@ -122,3 +122,13 @@ See [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md).
 - **Android (Chrome):** open the website, wait a few seconds and tap **Install** in the banner (or menu -> *Install app*). **iPhone (Safari only):** tap Share -> **Add to Home Screen**. Turn on airplane mode and open the app: it shows a friendly offline page, and pages you already opened still load. Signed-in data needs a connection.
 - When a new version is published a "New version available - Refresh" notice appears.
 - **Dependabot** opens weekly pull requests to update libraries, and **CodeQL** scans the code. In GitHub: Settings -> *Code security* -> turn on *Dependabot alerts*, *Secret scanning* and *Push protection*. Merge Dependabot pull requests only when the checks show a green tick.
+
+## Part L: Email from the Plan a visit and Contact forms (FormSubmit)
+
+Both public forms email `rccgkingdomdiplomats@gmail.com` and copy `babatundeawoyemi91@gmail.com` through FormSubmit (formsubmit.co). Nothing needs installing.
+
+1. Open the live site, fill in the **Plan a visit** form once with your own details and send it.
+2. FormSubmit emails `rccgkingdomdiplomats@gmail.com` a one-time **Activate Form** message (check Spam). Click the button in it. Until this is done, no messages are delivered.
+3. Send the form again. Both inboxes should receive it. The Contact form uses the same address, so it needs no second activation.
+
+Visitor details are also saved in the portal when a branch exists. The email is sent first, so a visit is never lost if the portal save fails. Prayer requests are not emailed; they stay private to the pastoral team in the portal.

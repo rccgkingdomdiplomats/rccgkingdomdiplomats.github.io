@@ -23,7 +23,7 @@ export function Calendar({ items }: { items: { date: string; label: string; to?:
           const date = `${month}-${String(i + 1).padStart(2, '0')}`;
           return (
             <div key={date} className="min-h-16 min-w-0 bg-white p-1">
-              <span className="text-slate-500">{i + 1}</span>
+              <span className="text-slate-600">{i + 1}</span>
               {items.filter((x) => x.date === date).map((x, n) => x.to
                 ? <Link key={n} to={x.to} className="block truncate rounded bg-blue-50 px-1 text-(--primary)" title={x.label}>{x.label}</Link>
                 : <span key={n} className="block truncate rounded bg-blue-50 px-1" title={x.label}>{x.label}</span>)}

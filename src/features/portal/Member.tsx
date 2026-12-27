@@ -44,7 +44,7 @@ export function Profile() {
             <dl className="grid grid-cols-2 gap-1 text-sm">
               {([['Member number', m.memberNumber], ['Name', m.fullName], ['Date of birth', formatDate(m.dob)], ['Phone', m.phone], ['Address', m.address], ['Category', m.category?.replace(/_/g, ' ')], ['Joined', formatDate(m.dateJoined)],
                 ['Departments', departments.rows.filter((d) => d.status === 'active').map((d) => deptNames.rows.find((x) => x.id === d.departmentId)?.name).join(', ')]] as const)
-                .map(([k, v]) => <div key={k} className="contents"><dt className="text-slate-500">{k}</dt><dd>{v || '—'}</dd></div>)}
+                .map(([k, v]) => <div key={k} className="contents"><dt className="text-slate-600">{k}</dt><dd>{v || '—'}</dd></div>)}
             </dl></Card>
           <Card><h2 className="mb-2 font-bold">Privacy and contact</h2>
             <Form initial={m} onSubmit={(v) => prefs.mutateAsync(v)} fields={[
@@ -124,7 +124,7 @@ export function Notifications() {
       {rows.length === 0 ? <Empty>Nothing new.</Empty> : rows.map((n) => (
         <Card key={n.id} className="mb-2">
           <p className={n.read ? '' : 'font-semibold'}>{n.title} {!n.read && <Badge>new</Badge>}</p><p className="text-sm">{n.body}</p>
-          <p className="text-xs text-slate-500">{formatDateTime(n.createdAt)}</p>
+          <p className="text-xs text-slate-600">{formatDateTime(n.createdAt)}</p>
           <div className="flex gap-2">
             {n.link?.startsWith('/') && <Link className="btn btn-secondary" to={n.link} onClick={() => read.mutate(n.id)}>Open</Link>}
             {!n.read && <Button variant="ghost" onClick={() => read.mutate(n.id)}>Mark as read</Button>}
