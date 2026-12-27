@@ -12,7 +12,9 @@ import { useChurch, useSession } from './auth';
 import { backend } from '@/services/backend';
 import { useList } from '@/services/data';
 import { useBranches } from '@/components/Resource';
-import { Button, Card, Loading } from '@/components/ui';
+import { Button, Card, Loading, Success } from '@/components/ui';
+import { Form } from '@/components/Form';
+import { APPLICATION_FIELDS, cleanApplication } from '@/features/auth/application';
 
 type Item = [to: string, label: string, permission?: string];
 export const NAV: [string, Item[]][] = [
@@ -35,14 +37,15 @@ export function PortalLayout() {
   if (!session.profile) return <Navigate to="/register" replace />;
   if (!session.active) {
     return (
-      <div className="mx-auto max-w-md p-8"><Card>
+      <div className="mx-auto max-w-2xl p-4 sm:p-8"><Card>
         <h1 className="display mb-2 text-2xl">{{ pending: 'Awaiting approval', rejected: 'Application not approved', disabled: 'Account disabled' }[session.profile.status as string] ?? 'Account not active'}</h1>
         <p className="mb-4 text-sm text-slate-700">{{
           pending: 'An administrator will review your application. You will have access once it is approved. Use "Check again" after you hear from the church.',
           rejected: 'Your application was not approved. If you think this is a mistake, please contact the church office.',
           disabled: 'This account has been disabled. Please contact the church office to have it reviewed.',
         }[session.profile.status as string] ?? 'Please contact the church office.'}</p>
-        <div className="flex gap-2"><Button onClick={() => session.refresh()}>Check again</Button><Button variant="secondary" onClick={() => backend.signOut()}>Sign out</Button><Link className="btn btn-ghost" to="/">Website</Link></div>
+        {session.profile.status === 'pending' && <MyApplication />}
+        <div className="mt-4 flex gap-2"><Button onClick={() => session.refresh()}>Check again</Button><Button variant="secondary" onClick={() => backend.signOut()}>Sign out</Button><Link className="btn btn-ghost" to="/">Website</Link></div>
       </Card></div>
     );
   }
@@ -103,5 +106,26 @@ function Shell({ church: name, open, setOpen }: { church: string; open: boolean;
         <Outlet key={session.branch} />
       </main>
     </div>
+  );
+}
+
+/** Lets someone with a pending application add to or correct their details while they wait. */
+function MyApplication() {
+  const session = useSession();
+  const me = session.profile!;
+  const [saved, setSaved] = useState(false);
+  return (
+    <details className="mb-2 rounded-xl border border-(--line) p-4" open>
+      <summary className="cursor-pointer font-semibold">My application details</summary>
+      <p className="my-2 text-sm text-slate-700">The administrator sees these when reviewing your application. Add or correct anything you like.</p>
+      {saved && <Success>Saved.</Success>}
+      <Form submitLabel="Save my details" initial={{ displayName: me.displayName, phone: me.phone ?? '', ...(me.application ?? {}) }}
+        fields={[{ name: 'displayName', label: 'Full name', required: true, max: 100 }, { name: 'phone', label: 'Phone', type: 'tel', max: 30 }, ...APPLICATION_FIELDS]}
+        onSubmit={async (v) => {
+          await backend.update('users', me.id, { displayName: v.displayName, phone: v.phone, application: cleanApplication(v) });
+          setSaved(true);
+          session.refresh();
+        }} />
+    </details>
   );
 }

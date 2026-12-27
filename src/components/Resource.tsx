@@ -21,6 +21,9 @@ export interface ResourceConfig {
   create?: string;
   edit?: string;
   remove?: string;
+  /** Extra clean-up after a record is deleted (for example its follow-up notes). */
+  afterRemove?: (row: Row) => Promise<unknown>;
+  removeWarning?: string;
   exportPermission?: string;
   /** false for organisation-wide collections without a branchId. */
   branchScoped?: boolean;
@@ -103,8 +106,9 @@ export function ResourcePage({ config }: { config: ResourceConfig }) {
   }
 
   async function destroy(row: Row) {
-    if (!confirm(`Delete this ${config.singular}? This cannot be undone.`)) return;
+    if (!confirm(`Delete this ${config.singular}? ${config.removeWarning ?? ''} This cannot be undone.`.replace('  ', ' '))) return;
     try {
+      await config.afterRemove?.(row);
       await backend.remove(config.collection, row.id);
       await audit(session.profile!, `${config.collection}.delete`, row.id);
       refresh();

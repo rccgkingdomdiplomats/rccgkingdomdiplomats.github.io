@@ -185,3 +185,50 @@ describe('finance controls', () => {
     await assertSucceeds(setDoc(doc(as('recorder'), 'financialTransactions/posted_rev'), reversal));
   });
 });
+
+describe('registration details', () => {
+  const newbie = () => env.authenticatedContext('newbie', { email: 'newbie@x.test' }).firestore();
+  const application = (a: unknown) => ({ organizationId: ORG, email: 'newbie@x.test', displayName: 'New Person', phone: '', branchId: 'main', status: 'pending', role: 'visitor', createdAt: serverTimestamp(), application: a });
+  it('lets a registrant include personal details, but only the allowed short text fields', async () => {
+    await assertSucceeds(setDoc(doc(newbie(), 'users/newbie'), application({ dob: '1990-01-01', address: '1 Church Road', emergencyContact: 'Ade 0803' })));
+    await assertFails(setDoc(doc(newbie(), 'users/newbie'), application({ dob: '1990-01-01', role: 'owner' })));
+    await assertFails(setDoc(doc(newbie(), 'users/newbie'), application({ address: 'x'.repeat(301) })));
+    await assertFails(setDoc(doc(newbie(), 'users/newbie'), application('not a map')));
+  });
+  it('lets a pending applicant edit their details, but not an approved member', async () => {
+    await assertSucceeds(updateDoc(doc(as('pending'), 'users/pending'), { application: { address: 'New address' } }));
+    await assertFails(updateDoc(doc(as('alice'), 'users/alice'), { application: { address: 'New address' } }));
+    await assertFails(updateDoc(doc(as('pending'), 'users/pending'), { status: 'active' }));
+  });
+  it('lets an administrator read the details but not an outsider', async () => {
+    await assertSucceeds(getDoc(doc(as('admin'), 'users/pending')));
+    await assertFails(getDoc(doc(as('outsider'), 'users/pending')));
+  });
+});
+
+describe('deleting records', () => {
+  const seed = (path: string, data: object) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
+  it('lets an administrator delete a pending application, never an active account', async () => {
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'users/pending')));
+    await assertFails(deleteDoc(doc(as('admin'), 'users/alice')));
+    await assertFails(deleteDoc(doc(as('alice'), 'users/pending')));
+  });
+  it('limits deleting visitors to roles with the delete permission', async () => {
+    await seed('visitors/v1', { ...b, fullName: 'V', assignedTo: '' });
+    await assertFails(deleteDoc(doc(as('badmin'), 'visitors/v1')));
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'visitors/v1')));
+  });
+  it('deletes a member only when no login is attached', async () => {
+    await seed('members/linked', { ...b, fullName: 'Linked', userId: 'alice' });
+    await assertFails(deleteDoc(doc(as('admin'), 'members/linked')));
+    await assertFails(deleteDoc(doc(as('badmin'), 'members/mBob')));
+    await assertSucceeds(deleteDoc(doc(as('admin'), 'members/mBob')));
+  });
+  it('lets pastoral roles clear confidential records and keeps others out', async () => {
+    await seed('prayerRequests/pr1', { ...b, request: 'Please pray' });
+    await assertFails(deleteDoc(doc(as('badmin'), 'prayerRequests/pr1')));
+    await assertSucceeds(deleteDoc(doc(as('pastor'), 'prayerRequests/pr1')));
+    await assertFails(deleteDoc(doc(as('admin'), 'pastoralCare/p1')));
+    await assertSucceeds(deleteDoc(doc(as('pastor'), 'pastoralCare/p1')));
+  });
+});

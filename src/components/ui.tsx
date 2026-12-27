@@ -111,7 +111,7 @@ export function ImageInput({ value, onChange, label, id }: { value: string; onCh
       )}
       {state.busy && <Loading />}
       <ErrorNote error={state.error} />
-      {(value.startsWith('https://') || value.startsWith('/')) && <img src={value} alt="" className="mt-2 max-h-28 rounded-lg" />}
+      {(value.startsWith('https://') || value.startsWith('/')) && <div className="mt-2 flex items-end gap-3"><img src={value} alt="" className="max-h-28 rounded-lg" /><button type="button" className="text-sm font-semibold text-red-800 underline" onClick={() => onChange('')}>Remove picture</button></div>}
     </div>
   );
 }

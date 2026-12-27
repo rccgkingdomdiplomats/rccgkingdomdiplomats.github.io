@@ -7,8 +7,8 @@ service cloud.firestore {
     // GENERATED:START
     function rolePerms(role) {
       return role == 'owner' ? ['*']
-        : role == 'super_admin' ? ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage','branches.manage','settings.manage','audit.view']
-        : role == 'general_admin' ? ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage','branches.manage','settings.manage','audit.view']
+        : role == 'super_admin' ? ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage','branches.manage','settings.manage','audit.view','records.delete']
+        : role == 'general_admin' ? ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage','branches.manage','settings.manage','audit.view','records.delete']
         : role == 'branch_admin' ? ['members.view','members.create','members.update','members.archive','members.export','visitors.view','visitors.create','visitors.follow_up','visitors.export','attendance.view','attendance.record','attendance.edit','attendance.report','departments.manage','events.manage','services.manage','communications.publish','media.manage','meetings.manage','tasks.manage','users.view','users.manage']
         : role == 'senior_pastor' ? ['members.view','visitors.view','visitors.follow_up','attendance.view','attendance.report','communications.publish','meetings.manage','tasks.manage','pastoral.view','pastoral.manage','finance.view']
         : role == 'pastor' ? ['members.view','visitors.view','visitors.follow_up','attendance.view','attendance.report','meetings.manage','tasks.manage','pastoral.view','pastoral.manage']
@@ -59,6 +59,14 @@ service cloud.firestore {
 
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
     function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    // Details a new registrant may add to their application before approval: text only, short.
+    function appStr(a, k, n) { return a.get(k, '') is string && a.get(k, '').size() <= n; }
+    function applicationOk(a) {
+      return a is map && a.keys().hasOnly(['preferredName','dob','gender','address','baptismStatus','baptismDate','emergencyContact','contactPreference','maritalStatus','occupation'])
+        && appStr(a, 'preferredName', 100) && appStr(a, 'dob', 10) && appStr(a, 'gender', 20) && appStr(a, 'address', 300)
+        && appStr(a, 'baptismStatus', 30) && appStr(a, 'baptismDate', 10) && appStr(a, 'emergencyContact', 200)
+        && appStr(a, 'contactPreference', 20) && appStr(a, 'maritalStatus', 30) && appStr(a, 'occupation', 100);
+    }
 
     function membershipPath(dept) {
       return /databases/$(database)/documents/departmentMemberships/$(dept + '_' + me().get('memberId', 'none'));
@@ -86,7 +94,8 @@ service cloud.firestore {
 
       // Self-registration: always pending, never privileged.
       allow create: if signedIn() && uid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['organizationId','email','displayName','phone','branchId','status','role','createdAt'])
+        && request.resource.data.keys().hasOnly(['organizationId','email','displayName','phone','branchId','status','role','createdAt','application'])
+        && (!('application' in request.resource.data) || applicationOk(request.resource.data.application))
         && request.resource.data.status == 'pending'
         && request.resource.data.role == 'visitor'
         && request.resource.data.email == request.auth.token.email
@@ -95,7 +104,8 @@ service cloud.firestore {
         && str(request.resource.data.branchId, 1, 60);
 
       allow update: if signedIn() && uid == request.auth.uid
-        && changed().hasOnly(['displayName','phone']);
+        && changed().hasOnly(['displayName','phone','application'])
+        && (!changed().hasAny(['application']) || (resource.data.status == 'pending' && applicationOk(request.resource.data.application)));
 
       // Managers: never themselves, never an owner, only roles they are allowed to hand out.
       // The first owner is created by hand in the Firebase console.
@@ -112,6 +122,9 @@ service cloud.firestore {
         && (!changed().hasAny(['memberId']) || request.resource.data.memberId == ''
             || (inOrg(get(/databases/$(database)/documents/members/$(request.resource.data.memberId)).data)
                 && inScope(get(/databases/$(database)/documents/members/$(request.resource.data.memberId)).data)));
+      // Remove an unwanted application (pending or rejected). Never an owner, never a working account.
+      allow delete: if can('users.manage') && uid != request.auth.uid && inOrg(resource.data) && inScope(resource.data)
+        && resource.data.status in ['pending','rejected'] && resource.data.role == 'visitor';
     }
 
     // Opt-in list of people who can be messaged. Name only.
@@ -142,6 +155,7 @@ service cloud.firestore {
       allow read: if resource.data.public == true || member();
       allow create: if createS('departments.manage');
       allow update: if updateS('departments.manage');
+      allow delete: if readS('records.delete');
     }
     match /departmentMemberships/{id} {
       allow read: if member() && (resource.data.memberId == me().get('memberId', '')
@@ -156,6 +170,8 @@ service cloud.firestore {
       allow get: if active() && id == me().get('memberId', '') && inOrg(resource.data);
       allow read: if readS('members.view');
       allow create: if createS('members.create') && str(request.resource.data.fullName, 2, 120);
+      // Permanent removal only for a record with no login attached; archive is the normal route.
+      allow delete: if readS('records.delete') && resource.data.get('userId', '') == '';
       allow update: if updateS('members.update')
         && (!changed().hasAny(['status']) || request.resource.data.status != 'archived' || can('members.archive'));
       allow update: if active() && id == me().get('memberId', '') && inOrg(resource.data)
@@ -168,6 +184,7 @@ service cloud.firestore {
         && str(request.resource.data.message, 3, 1000)
         && request.resource.data.status == 'open';
       allow read: if readS('members.update') || (member() && resource.data.userId == request.auth.uid);
+      allow delete: if readS('members.update');
       allow update: if updateS('members.update');
     }
 
@@ -195,6 +212,7 @@ service cloud.firestore {
         && branchIsPublic(request.resource.data);
       allow create: if createS('visitors.create');
       allow read: if readS('visitors.view') || (member() && resource.data.assignedTo == request.auth.uid);
+      allow delete: if readS('records.delete');
       allow update: if updateS('visitors.follow_up')
         || (member() && resource.data.assignedTo == request.auth.uid
             && changed().hasOnly(['status','nextFollowUp','updatedAt']));
@@ -203,6 +221,7 @@ service cloud.firestore {
       allow create: if active() && inOrg(request.resource.data) && request.resource.data.byUid == request.auth.uid
         && (createS('visitors.follow_up')
             || get(/databases/$(database)/documents/visitors/$(request.resource.data.subjectId)).data.assignedTo == request.auth.uid);
+      allow delete: if readS('records.delete');
       allow read: if readS('visitors.follow_up')
         || (member() && (resource.data.byUid == request.auth.uid
             || get(/databases/$(database)/documents/visitors/$(resource.data.subjectId)).data.assignedTo == request.auth.uid));
@@ -215,8 +234,10 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && branchIsPublic(request.resource.data);
       allow read: if readS('pastoral.view');
+      allow delete: if readS('pastoral.manage') || readS('records.delete');
     }
     match /pastoralCare/{id} {
+      allow delete: if readS('pastoral.manage');
       allow read: if readS('pastoral.view');
       allow create: if createS('pastoral.manage');
       allow update: if updateS('pastoral.manage');
@@ -232,6 +253,7 @@ service cloud.firestore {
       allow read: if resource.data.published == true || member();
       allow create: if createS('events.manage');
       allow update: if updateS('events.manage');
+      allow delete: if readS('events.manage');
     }
     function openEvent(d) {
       let ev = get(/databases/$(database)/documents/events/$(d.eventId)).data;

@@ -140,6 +140,20 @@ await step('event registration', async () => {
   await visitor.getByRole('button', { name: 'Register' }).click();
   await visitor.getByText('You are registered').waitFor();
 });
+await step('registration asks for full details and keeps them for review', async () => {
+  const fresh = await session(null);
+  await go(fresh, '/register', 'Member account');
+  for (const label of ['Preferred name', 'Date of birth', 'Gender', 'Marital status', 'Occupation', 'Home address', 'Baptism', 'Emergency contact', 'Best way to reach you']) await fresh.getByLabel(label).first().waitFor();
+  await fresh.locator('[name=displayName]').fill('Full Details Person');
+  await fresh.locator('[name=email]').fill('fulldetails@example.test');
+  await fresh.locator('[name=password]').fill('a-long-password');
+  await fresh.locator('[name=address]').fill('5 Kingdom Close');
+  await fresh.getByLabel(/I agree that the church may hold/).check();
+  await fresh.getByRole('button', { name: 'Apply' }).click();
+  await fresh.getByText('Awaiting approval').waitFor();
+  await fresh.getByText('My application details').waitFor();
+  if ((await fresh.locator('[name=address]').inputValue()) !== '5 Kingdom Close') throw new Error('saved address was not shown back to the applicant');
+});
 await step('portal requires sign-in', async () => { await go(visitor, '/portal/members', 'Sign in'); });
 await step('pending account is held back', async () => { await go(await session('newbie'), '/portal', 'Awaiting approval'); });
 
@@ -163,8 +177,16 @@ await step('owner adds a member', async () => {
 await step('owner approves an account', async () => {
   await go(owner, '/portal/accounts', 'Demo Applicant');
   await owner.getByRole('button', { name: 'Review' }).click();
+  await owner.getByText('12 Test Street').waitFor();
+  await owner.getByText('Ade 08030000000').waitFor();
   await owner.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
   await owner.getByText('No accounts here').waitFor();
+});
+await step('admin can delete a visitor record', async () => {
+  await go(owner, '/portal/visitors', 'Demo Visitor');
+  owner.once('dialog', (d) => d.accept());
+  await owner.getByRole('row', { name: /Demo Visitor/ }).getByRole('button', { name: 'Delete' }).click();
+  await owner.getByRole('cell', { name: 'Demo Visitor' }).waitFor({ state: 'detached' });
 });
 await step('attendance check-in cannot be repeated', async () => {
   await go(owner, '/portal/attendance', 'Choose a specific branch');

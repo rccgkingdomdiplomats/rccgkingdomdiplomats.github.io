@@ -62,3 +62,17 @@ Owner: everything, including settings, roles, audit. General/super administrator
 - The slides are ordered by date, so the next programme or event comes first. The graphic is shown whole, with the title, date and preacher or venue underneath as text.
 
 Use clear images (JPEG, PNG or WebP). Slides move by themselves every few seconds, stop when someone points at them, and have Pause, Previous and Next buttons. They do not move on devices set to reduce motion.
+
+## Registration details and deleting records
+
+**What applicants can add.** The Create account form asks for full name, phone, branch, preferred name, date of birth, gender, marital status, occupation, home address, baptism status and date, emergency contact and preferred way to be reached. Everything except name, email, password and consent is optional. While an application waits, the applicant can open "My application details" on the waiting screen and change any of it. Once you approve, they can no longer edit the application. Open **Accounts** to review it; when you create the member record, these details are copied onto it.
+
+**Deleting and clearing.** Owners, super admins and general admins hold the `records.delete` permission.
+- **Accounts:** a pending or rejected application can be deleted. The person's Firebase sign-in is not removed by this; remove it in the Firebase console (Authentication) if you want them fully gone.
+- **Members:** can be deleted only if no login is linked to them. For people who left, archiving is usually better.
+- **Visitors:** deleting a visitor also deletes their follow-up notes.
+- **Also deletable:** events, departments (ministries), prayer requests, pastoral records and correction requests, by the roles that manage them.
+- **Clearing a detail:** empty the field and save. Image fields have a "Remove picture" button.
+- Every deletion asks for confirmation and is recorded in the audit log.
+
+**You must publish the updated `firestore.rules`** (Firestore → Rules, or the "Publish database rules" workflow) before registration details and deleting work on the live site.

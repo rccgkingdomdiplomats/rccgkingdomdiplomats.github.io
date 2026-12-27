@@ -12,7 +12,7 @@ const db: Record<string, Record<string, any>> = {
   users: {
     owner: { ...b, displayName: 'Demo Owner', email: 'owner@example.test', role: 'owner', status: 'active', branchIds: [], memberId: 'm1' },
     member: { ...b, displayName: 'Demo Member', email: 'member@example.test', role: 'member', status: 'active', branchIds: ['main'], memberId: 'm2' },
-    newbie: { ...b, displayName: 'Demo Applicant', email: 'new@example.test', role: 'visitor', status: 'pending' },
+    newbie: { ...b, displayName: 'Demo Applicant', email: 'new@example.test', role: 'visitor', status: 'pending', application: { address: '12 Test Street', dob: '1990-05-04', emergencyContact: 'Ade 08030000000' } },
   },
   organizations: { [org]: { organizationId: org, name: 'Demo Church' } },
   publicSite: { [org]: { organizationId: org, name: 'Demo Church' } },
@@ -58,7 +58,7 @@ export const backend: Backend = {
   onAuth: (cb) => { notifyAuth = cb; cb(current()); return () => undefined; },
   signIn: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); notifyAuth(current()); },
   signInWithGoogle: async () => { localStorage.setItem('fake-user', 'member'); notifyAuth(current()); },
-  signUp: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); return current()!; },
+  signUp: async (email) => { localStorage.setItem('fake-user', email.split('@')[0]); const u = current()!; notifyAuth(u); return u; },
   signOut: async () => { localStorage.removeItem('fake-user'); notifyAuth(null); },
   resetPassword: async () => undefined,
   get: async (col, id) => (table(col)[id] ? { ...table(col)[id], id } : null),
