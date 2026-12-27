@@ -21,7 +21,7 @@ jobs:
         id: check
         run: |
           if [ -z "$SA" ]; then echo "FIREBASE_SERVICE_ACCOUNT is not set; skipping. Add it to publish rules automatically."; echo "go=false" >> "$GITHUB_OUTPUT"; else echo "go=true" >> "$GITHUB_OUTPUT"; fi
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.check.outputs.go == 'true'
         with: { node-version: 22 }
       - name: Deploy rules and indexes
