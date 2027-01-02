@@ -7,8 +7,8 @@
 | Data | Where it comes from | Where it is stored | Who can read it in the system |
 |---|---|---|---|
 | Member records (name, phone, email, address, date of birth, gender, baptism, emergency contact, notes) | Entered by staff, or the member's own profile | Firestore `members` | Staff with the "view members" permission, within their branch (organisation-wide roles see all branches). A member sees their own record. |
-| Visitor details (name, phone, email, visit date, contact preference, consent) | The public **Plan a visit** form | Firestore `visitors`, and **emailed** to the church mailbox and a backup administrator mailbox through FormSubmit | Staff with visitor permissions; the two mailboxes; FormSubmit as the sending service |
-| Contact messages (name, phone, email, message) | The public **Contact** form | **Emailed only** (not stored in the system) | The two mailboxes; FormSubmit |
+| Visitor details (name, phone, email, visit date, contact preference, consent) | The public **Plan a visit** form | Firestore `visitors`, and **emailed** to the church mailbox through Web3Forms | Staff with visitor permissions; the church mailbox; Web3Forms as the sending service |
+| Contact messages (name, phone, email, message) | The public **Contact** form | **Emailed only** (not stored in the system) | The church mailbox; Web3Forms |
 | Prayer requests (optional name and contact, request text) | The public prayer form | Firestore `prayerRequests` | Pastoral roles and the Owner only. Never shown publicly. |
 | Pastoral care records | Entered by pastoral staff | Firestore `pastoralCare` | Pastoral roles and the Owner |
 | Event registrations (name, phone, email, guests) | The public event form | Firestore `eventRegistrations` | Event administrators |
@@ -24,7 +24,7 @@ Only items an administrator publishes appear on the public website. Birthdays ap
 
 ## 3. Third parties that handle data
 - **Google Firebase** (Authentication and Firestore): accounts and almost all records.
-- **FormSubmit** (formsubmit.co): relays Plan a visit and Contact messages by email.
+- **Web3Forms** (web3forms.com): relays Plan a visit and Contact messages by email.
 - **Cloudinary**: public images only. The app is built so that private records are never uploaded there.
 - **GitHub**: hosts the website code. The code holds no personal data.
 - **Google (Gmail)**: receives the emailed forms.
@@ -34,7 +34,7 @@ Access is decided by Firestore security rules generated from `src/config/permiss
 
 ## 5. Known gaps to put to the reviewer
 1. **Legal basis and consent.** Visitor consent wording was written by the developer, not reviewed by a lawyer. The Privacy page describes what the forms do; it is not a full privacy notice.
-2. **Data leaves the system by email.** Plan a visit details are sent to two personal or shared mailboxes through a third-party relay. Decide whether that is acceptable, who may access those mailboxes, and how long messages are kept there.
+2. **Data leaves the system by email.** Plan a visit details are sent to a shared church mailbox through a third-party relay. Decide whether that is acceptable, who may access those mailboxes, and how long messages are kept there.
 3. **Retention.** There is no automatic deletion or retention schedule. Records stay until someone removes them.
 4. **Data subject requests.** Correction requests are supported for members. There is no built-in process for access, deletion or objection requests; it would be handled manually.
 5. **Children's data.** The member form does not separate minors or collect guardian consent.
@@ -48,5 +48,5 @@ Access is decided by Firestore security rules generated from `src/config/permiss
 - What lawful basis applies to visitors, members, prayer requests and pastoral records, and what wording should the consent text use?
 - Is a data-protection impact assessment needed?
 - What retention periods should apply to each kind of record?
-- Is emailing visitor details through FormSubmit acceptable, or should the church use another route?
+- Is emailing visitor details through Web3Forms acceptable, or should the church use another route?
 - What should the church publish as its privacy notice (it can be pasted into Church settings)?
