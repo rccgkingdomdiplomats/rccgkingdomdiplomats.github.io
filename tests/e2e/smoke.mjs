@@ -14,10 +14,10 @@ const shots = process.env.SHOTS;
 async function session(user, viewport = { width: 1280, height: 900 }) {
   const context = await browser.newContext({ viewport });
   if (user) await context.addInitScript((u) => localStorage.setItem('fake-user', u), user);
-  // Never send real email from tests: answer FormSubmit locally and record what would have been sent.
-  await context.route('https://formsubmit.co/**', (route) => {
+  // Never send real email from tests: answer Web3Forms locally and record what would have been sent.
+  await context.route('https://api.web3forms.com/**', (route) => {
     globalThis.__emails = [...(globalThis.__emails ?? []), JSON.parse(route.request().postData() ?? '{}')];
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: 'true' }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true }) });
   });
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`${page.url()}: ${e.message}`));
@@ -104,7 +104,7 @@ await step('visitor registration', async () => {
   await form.getByRole('button', { name: 'Send' }).click();
   await visitor.getByText('Your details have been received').waitFor();
   const sent = globalThis.__emails?.at(-1);
-  if (!sent || sent._cc !== 'babatundeawoyemi91@gmail.com' || sent['Full name'] !== 'Test Person') throw new Error('visit form did not email the church with the backup copied');
+  if (!sent || !sent.access_key || sent['Full name'] !== 'Test Person') throw new Error('visit form did not email the church through Web3Forms');
 });
 await step('prayer request page and password toggle', async () => {
   await go(visitor, '/prayer', 'How can we pray with you?');

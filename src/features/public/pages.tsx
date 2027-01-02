@@ -578,7 +578,7 @@ export function Visit() {
     { name: 'serviceAttended', label: 'Service attended', max: 100 },
     { name: 'firstTime', label: 'This is my first visit', type: 'checkbox', default: true },
     { name: 'contactMethod', label: 'How should we contact you?', type: 'select', options: ['phone', 'whatsapp', 'email', 'none'] },
-    { name: 'consent', label: 'I agree that the church may keep these details and contact me. My details are sent to the church team and its backup administrator.', type: 'checkbox', required: true },
+    { name: 'consent', label: 'I agree that the church may keep these details and contact me. My details are sent to the church team by email through Web3Forms.', type: 'checkbox', required: true },
   ];
   const ready = branches.rows.length > 0;
   return (
@@ -624,7 +624,7 @@ export function Privacy() {
       <div className="max-w-prose space-y-6 text-slate-700">
         <section><h2 className="display text-2xl text-(--ink)">Forms on this website</h2>
           <ul className="mt-2 list-disc space-y-2 pl-5">
-            <li><b>Plan a visit and Contact us</b> are emailed to the church team and a backup administrator. Plan a visit details are also saved in the church's private records so follow-up can be organised.</li>
+            <li><b>Plan a visit and Contact us</b> are emailed to the church team through the Web3Forms service. Plan a visit details are also saved in the church's private records so follow-up can be organised.</li>
             <li><b>Prayer requests</b> are saved privately. Only authorised pastoral team members can read them. They are never shown on this website.</li>
             <li><b>Event registrations</b> are saved in the church's private records and can be read by authorised event administrators.</li>
             <li><b>Member accounts</b> need an administrator's approval before anything private can be seen.</li>
